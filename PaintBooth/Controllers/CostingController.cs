@@ -799,6 +799,11 @@ namespace PaintBooth.Controllers
                         viewModel.BasisOfDesignRows = _repo.GetBasisOfDesignRows(viewModel.ProposalDetails.EnquiryID);
                         // ── Control panel (saved on Paint Booth Design page) ──
                         viewModel.ControlPanel = _repo.GetControlPanelDetails(viewModel.ProposalDetails.EnquiryID);
+                        // ── Make List / Exclusions — extra items added by the user ──
+                        viewModel.MakeListItems = _repo.GetProposalList(viewModel.ProposalDetails.EnquiryID, ProposalLists.Make);
+                        viewModel.ExclusionItems = _repo.GetProposalList(viewModel.ProposalDetails.EnquiryID, ProposalLists.Exclusion);
+                        viewModel.MakeExcludedDefaults = _repo.GetExcludedDefaults(viewModel.ProposalDetails.EnquiryID, "Make");
+                        viewModel.ExclusionExcludedDefaults = _repo.GetExcludedDefaults(viewModel.ProposalDetails.EnquiryID, "Exclusion");
 
                     }
                 }
@@ -829,6 +834,7 @@ namespace PaintBooth.Controllers
     "Production","PaintConsumption","MaterialHandling","PaintDrying","Temperature"
 };
         private static readonly HashSet<string> BodFields = new() { "Value", "Description", "IsIncluded" };
+        private static readonly HashSet<string> PlFields = new() { "Col1", "Col2", "IsIncluded" };
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -883,7 +889,84 @@ namespace PaintBooth.Controllers
                 return Json(new { success = false, message = "Something went wrong. Please try again." });
             }
         }
+        // ─────────────────────────────────────────────────────────
+        // MAKE LIST / EXCLUSIONS (Proposal) — AJAX
+        // ─────────────────────────────────────────────────────────
+        private static readonly HashSet<string> PlTypes = new() { "Make", "Exclusion" };
+       
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public JsonResult AddProposalListItem(int enquiryId, string listType)
+        {
+            try
+            {
+                if (enquiryId <= 0 || !PlTypes.Contains(listType))
+                    return Json(new { success = false, message = "Invalid request." });
+
+                var item = _repo.AddProposalListItem(enquiryId, listType);
+                return Json(new { success = true, itemId = item.ItemID });
+            }
+            catch (Exception ex)
+            {
+                _Ex.SaveException("CostingController", "AddProposalListItem", ex.Message, userId);
+                return Json(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public JsonResult SaveProposalListItem(int itemId, string field, string value)
+        {
+            try
+            {
+                if (itemId <= 0 || !PlFields.Contains(field))
+                    return Json(new { success = false, message = "Invalid request." });
+
+                _repo.SaveProposalListItem(itemId, field, (value ?? "").Trim());
+                return Json(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                _Ex.SaveException("CostingController", "SaveProposalListItem", ex.Message, userId);
+                return Json(new { success = false, message = "Something went wrong. Please try again." });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public JsonResult DeleteProposalListItem(int itemId)
+        {
+            try
+            {
+                _repo.DeleteProposalListItem(itemId);
+                return Json(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                _Ex.SaveException("CostingController", "DeleteProposalListItem", ex.Message, userId);
+                return Json(new { success = false, message = "Something went wrong. Please try again." });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public JsonResult SetProposalDefaultIncluded(int enquiryId, string listType, int index, bool included)
+        {
+            try
+            {
+                if (enquiryId <= 0 || index < 0 || !PlTypes.Contains(listType))
+                    return Json(new { success = false, message = "Invalid request." });
+
+                _repo.SetDefaultIncluded(enquiryId, listType, index, included);
+                return Json(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                _Ex.SaveException("CostingController", "SetProposalDefaultIncluded", ex.Message, userId);
+                return Json(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
 
         #endregion
 

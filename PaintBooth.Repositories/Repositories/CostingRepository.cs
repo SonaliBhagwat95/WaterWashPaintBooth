@@ -1260,5 +1260,95 @@ namespace PaintBooth.Repositories.Repositories
                 })
                 .ToList();
         }
+
+        /// Only the EXTRA rows added by the user — the default rows come from ProposalLists in code
+        public List<ProposalListItem> GetProposalList(int enquiryId, string listType)
+        {
+            return _db.ProposalListItems
+               .Where(x => x.EnquiryID == enquiryId && x.ListType == listType
+         && x.IsActive && x.DefaultIndex == null)
+                .OrderBy(x => x.SortOrder).ThenBy(x => x.ItemID)
+                .ToList();
+        }
+
+        public bool SaveProposalListItem(int itemId, string field, string value)
+        {
+            var row = _db.ProposalListItems.FirstOrDefault(x => x.ItemID == itemId && x.IsActive);
+            if (row == null) return false;
+
+            if (field == "Col1") row.Col1 = value;
+            else if (field == "Col2") row.Col2 = value;
+            else if (field == "IsIncluded") row.IsIncluded = value == "true";
+            row.ModifiedDate = DateTime.Now;
+            _db.SaveChanges();
+            return true;
+        }
+        public HashSet<int> GetExcludedDefaults(int enquiryId, string listType)
+        {
+            return _db.ProposalListItems
+                .Where(x => x.EnquiryID == enquiryId && x.ListType == listType
+                         && x.IsActive && x.DefaultIndex != null && !x.IsIncluded)
+                .Select(x => x.DefaultIndex.Value)
+                .ToHashSet();
+        }
+
+        public void SetDefaultIncluded(int enquiryId, string listType, int index, bool included)
+        {
+            var row = _db.ProposalListItems.FirstOrDefault(x =>
+                x.EnquiryID == enquiryId && x.ListType == listType && x.DefaultIndex == index);
+
+            if (row == null)
+            {
+                row = new ProposalListItem
+                {
+                    EnquiryID = enquiryId,
+                    ListType = listType,
+                    DefaultIndex = index,
+                    SortOrder = 0,
+                    Col1 = "",
+                    Col2 = "",
+                    IsHeading = false,
+                    IsActive = true,
+                    CreatedDate = DateTime.Now
+                };
+                _db.ProposalListItems.Add(row);
+            }
+            row.IsIncluded = included;
+            row.IsActive = true;
+            row.ModifiedDate = DateTime.Now;
+            _db.SaveChanges();
+        }
+        public ProposalListItem? AddProposalListItem(int enquiryId, string listType)
+        {
+            if (listType != ProposalLists.Make && listType != ProposalLists.Exclusion) return null;
+
+            int next = (_db.ProposalListItems
+                           .Where(x => x.EnquiryID == enquiryId && x.ListType == listType)
+                           .Max(x => (int?)x.SortOrder) ?? 0) + 1;
+
+            var row = new ProposalListItem
+            {
+                EnquiryID = enquiryId,
+                ListType = listType,
+                SortOrder = next,
+                Col1 = "",
+                Col2 = "",
+                IsActive = true,
+                CreatedDate = DateTime.Now
+            };
+            _db.ProposalListItems.Add(row);
+            _db.SaveChanges();
+            return row;
+        }
+
+        public bool DeleteProposalListItem(int itemId)
+        {
+            var row = _db.ProposalListItems.FirstOrDefault(x => x.ItemID == itemId);
+            if (row == null) return false;
+            row.IsActive = false;                                // soft delete
+            row.ModifiedDate = DateTime.Now;
+            _db.SaveChanges();
+            return true;
+        }
     }
 }

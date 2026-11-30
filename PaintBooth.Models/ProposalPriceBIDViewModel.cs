@@ -16,5 +16,9 @@ namespace PaintBooth.Models
         public string samplingPlatformAndLadder { get; set; }
         public List<ProposalBasisOfDesign> BasisOfDesignRows { get; set; } = new();
         public ControlPanelDetails ControlPanel { get; set; }
+        public List<ProposalListItem> MakeListItems { get; set; } = new();
+        public List<ProposalListItem> ExclusionItems { get; set; } = new();
+        public HashSet<int> MakeExcludedDefaults { get; set; } = new();
+        public HashSet<int> ExclusionExcludedDefaults { get; set; } = new();
     }
 }

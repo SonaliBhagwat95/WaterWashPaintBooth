@@ -50,7 +50,6 @@ function initSearch(showUrl) {
         $btn.prop('disabled', true)
             .html('<i class="bi bi-hourglass-split"></i> Loading...');
 
-        // POST form submit to ShowProposalForm
         var $form = $('<form method="post" style="display:none">')
             .attr('action', showUrl)
             .append($('<input type="hidden" name="SalesNO">').val(code))
@@ -94,38 +93,116 @@ function initPriceCalc() {
 }
 
 
+/* ════════════════════════════════════════════════════════
+   4. PDF DOWNLOAD
+   Each page group is rendered separately and starts on a
+   fresh page (pdf.addPage), so sections never begin at the
+   bottom of a page and no blank gaps are left.
+   Group rules:
+     - page 1      = company header + first section (letter)
+     - every other .prop-section starts a new page
+     - a .prop-no-break section stays with the section before it
+       (Scope of Supply → Basis of Design, Make List → Utilities)
+════════════════════════════════════════════════════════ */
 
-//function initPDF(salesNo, revisionNo, currentDate) {
-//    $('#btnDownloadPDF').on('click', function () {
-//        var $btn = $(this);
-//        $btn.prop('disabled', true)
-//            .html('<i class="bi bi-hourglass-split"></i> Generating PDF...');
+// Wrap the live sections into page groups (real elements are moved, so typed prices/radios are kept)
+function wrapPdfPages(root) {
+    var pages = [], cur = null;
+    Array.prototype.slice.call(root.children).forEach(function (el) {
+        var startsPage = !cur ||
+            (el.classList.contains('prop-section') &&
+                !el.classList.contains('prop-section-first') &&
+                !el.classList.contains('prop-no-break'));
+        if (startsPage) {
+            cur = document.createElement('div');
+            cur.className = 'prop-page';
+            root.insertBefore(cur, el);
+            pages.push(cur);
+        }
+        cur.appendChild(el);
+    });
+    return pages;
+}
+
+// Put everything back exactly as it was
+function unwrapPdfPages(pages) {
+    pages.forEach(function (pg) {
+        if (!pg.parentNode) return;
+        while (pg.firstChild) pg.parentNode.insertBefore(pg.firstChild, pg);
+        pg.parentNode.removeChild(pg);
+    });
+}
+
+function loadPdfImage(src, cb) {
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function () { cb(img); };
+    img.onerror = function () { cb(null); };
+    img.src = src;
+}
+
+// Header band (pages 2+) and footer (all pages)
+function decoratePdfPages(pdf, logo, fileNo, revLabel, currentDate) {
+    var total = pdf.internal.getNumberOfPages();
+    var pageW = pdf.internal.pageSize.getWidth();
+    var pageH = pdf.internal.pageSize.getHeight();
+
+    for (var i = 1; i <= total; i++) {
+        pdf.setPage(i);
+
+        // page 1 already has the company header in the content
+        if (i > 1) {
+            pdf.setFillColor(255, 255, 255);
+            pdf.rect(0, 0, pageW, 28, 'F');
+
+            if (logo) {
+                try { pdf.addImage(logo, 'PNG', 10, 3, 18, 10); } catch (e) { /* skip logo */ }
+            }
+
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(10);
+            pdf.setTextColor(231, 60, 37);
+            pdf.text('Bullows Paint Equipment Private Limited', 31, 9);
+
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(7.5);
+            pdf.setTextColor(80, 80, 80);
+            pdf.text('BP/AVG/' + fileNo + '/' + revLabel, 10, 17);
+            pdf.text(currentDate || '', pageW - 10, 22, { align: 'right' });
+
+            pdf.setDrawColor(220, 220, 220);
+            pdf.setLineWidth(0.3);
+            pdf.line(10, 26, pageW - 10, 26);
+        }
+
+        // footer — all pages
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8);
+        pdf.setTextColor(160, 160, 160);
+        pdf.text('Page ' + i + ' of ' + total, pageW / 2, pageH - 6, { align: 'center' });
+
+        pdf.setFontSize(7);
+        pdf.text('Bullows Paint Equipment Pvt. Ltd.', 10, pageH - 6);
+    }
+}
+
 function initPDF(salesNo, revisionNo, currentDate) {
     $('#btnDownloadPDF').on('click', function () {
-        if (document.activeElement) document.activeElement.blur();   // ← new line
+        if (document.activeElement) document.activeElement.blur();   // commit any contenteditable edit
+
         var $btn = $(this);
         $btn.prop('disabled', true)
             .html('<i class="bi bi-hourglass-split"></i> Generating PDF...');
-        var element = document.getElementById('proposalContent');
+
+        var root = document.getElementById('proposalContent');
         var fileNo = salesNo || $.trim($('#txtSalesNO').val()) || 'Proposal';
         var revLabel = 'R' + (revisionNo || '0');
 
-       
-
-        // ── Pre-load logo before generating ──────────────────
+        var pages = wrapPdfPages(root);
 
         var options = {
             filename: 'Proposal_' + fileNo + '.pdf',
-            margin: [30, 10, 18, 10],          // top 30 clears your injected header band
-            //html2canvas: {
-            //    scale: 2,
-            //    useCORS: true,
-            //    logging: false,
-            //    letterRendering: true,
-            //    windowWidth: 794,
-            //    scrollX: 0,
-            //    scrollY: -window.scrollY
-            //},
+            margin: [30, 10, 18, 10],                 // top 30 clears the drawn header band
             html2canvas: {
                 scale: 2,
                 useCORS: true,
@@ -133,18 +210,18 @@ function initPDF(salesNo, revisionNo, currentDate) {
                 letterRendering: true,
                 windowWidth: 794,
                 scrollX: 0,
-                scrollY: -window.scrollY,
-                backgroundColor: '#ffffff',          // ← canvas base always white
+                scrollY: 0,
+                backgroundColor: '#ffffff',
                 onclone: function (clonedDoc) {
-                    // Force light theme on the cloned document only (screen stays dark)
-                    var root = clonedDoc.documentElement;
-                    root.setAttribute('data-theme', 'light');
-                    root.setAttribute('data-bs-theme', 'light');
-                    root.classList.remove('dark', 'dark-mode', 'theme-dark');
+                    // light theme only in the clone — the screen stays as it is
+                    var r = clonedDoc.documentElement;
+                    r.setAttribute('data-theme', 'light');
+                    r.setAttribute('data-bs-theme', 'light');
+                    r.classList.remove('dark', 'dark-mode', 'theme-dark');
                     clonedDoc.body.classList.remove('dark', 'dark-mode', 'theme-dark');
 
-                    // html2pdf duplicates #proposalContent, so tag every copy
-                    clonedDoc.querySelectorAll('#proposalContent').forEach(function (el) {
+                    // html2pdf renders a copy of each .prop-page → mark it for the white PDF styles
+                    clonedDoc.querySelectorAll('.prop-page').forEach(function (el) {
                         el.classList.add('pdf-export');
                     });
                 }
@@ -152,556 +229,260 @@ function initPDF(salesNo, revisionNo, currentDate) {
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
             pagebreak: {
                 mode: ['css', 'legacy'],
-                // page breaks come from your CSS. Only ROWS/small blocks are protected.
-                avoid: ['tr', '.pb-keep', '.prop-no-break','.prop-signature', '.prop-cc-block',
+                // only rows / small blocks are protected; sections are split into pages by addPage()
+                avoid: ['tr', '.pb-keep', '.prop-no-break', '.prop-signature', '.prop-cc-block',
                     '.prop-payment-table', '.prop-price-total-row', '.prop-doc-footer']
             }
         };
-        //var logoImg = new Image();
-        //logoImg.src = '/img/logo.png';
-        //logoImg.crossOrigin = 'anonymous';
-        var logoImg = new Image();
-        logoImg.crossOrigin = 'anonymous';
-        logoImg.onload = function () { generate(logoImg); };
-        logoImg.onerror = function () { generate(null); };
-        logoImg.src = '/img/logo.png';
-        logoImg.onload = function () {
-            html2pdf()
-                .set(options)
-                .from(element)
-                .toPdf()
-                .get('pdf')
-                .then(function (pdf) {
 
-                    var totalPages = pdf.internal.getNumberOfPages();
-                    var pageW = pdf.internal.pageSize.getWidth();
-                    var pageH = pdf.internal.pageSize.getHeight();
+        function finish() {
+            unwrapPdfPages(pages);
+            $btn.prop('disabled', false)
+                .html('<i class="bi bi-file-pdf"></i> Download PDF');
+        }
 
-                    for (var i = 1; i <= totalPages; i++) {
-                        pdf.setPage(i);
+        loadPdfImage('/img/logo.png', function (logo) {
+            try {
+                // first group creates the PDF …
+                var worker = html2pdf().set(options).from(pages[0]).toPdf();
 
-                        // ── Skip header on page 1 (already has company header in content) ──
-                        if (i > 1) {
-
-                            // ── White header background ──────────────────
-                            pdf.setFillColor(255, 255, 255);
-                            pdf.rect(0, 0, pageW, 28, 'F');
-
-                            // ── Logo ─────────────────────────────────────
-                            try {
-                                pdf.addImage(logoImg, 'PNG', 10, 3, 18, 10);
-                            } catch (e) { /* logo failed — skip silently */ }
-
-                            // ── Company name (red) ───────────────────────
-                            pdf.setFont('helvetica', 'bold');
-                            pdf.setFontSize(10);
-                            pdf.setTextColor(231, 60, 37);
-                            pdf.text('Bullows Paint Equipment Private Limited', 31, 9);
-
-                            // ── Ref + revision ───────────────────────────
-                            pdf.setFont('helvetica', 'normal');
-                            pdf.setFontSize(7.5);
-                            pdf.setTextColor(80, 80, 80);
-                            //pdf.text('BP/AVG/' + fileNo + '  ' + revLabel, 10, 17);
-                            pdf.text('BP/AVG/' + fileNo + '/' + revLabel, 10, 17);
-                            // ── Date ─────────────────────────────────────
-                           // pdf.text(currentDate || '', 10, 22);
-                            // ── Date (right-aligned) ─────────────────────
-                            pdf.text(currentDate || '', pageW - 10, 22, { align: 'right' });
-                            // ── Separator line ───────────────────────────
-                            pdf.setDrawColor(220, 220, 220);
-                            pdf.setLineWidth(0.3);
-                            pdf.line(10, 26, pageW - 10, 26);
-                        }
-
-                        // ── Footer: page number (centre) — ALL pages ─────
-                        pdf.setFontSize(8);
-                        pdf.setTextColor(160, 160, 160);
-                        pdf.text(
-                            'Page ' + i + ' of ' + totalPages,
-                            pageW / 2,
-                            pageH - 6,
-                            { align: 'center' }
-                        );
-
-                        // ── Footer: company name (left) — ALL pages ──────
-                        pdf.setFontSize(7);
-                        pdf.text('Bullows Paint Equipment Pvt. Ltd.', 10, pageH - 6);
-                    }
-                })
-                .save()
-                .then(function () {
-                    $btn.prop('disabled', false)
-                        .html('<i class="bi bi-file-pdf"></i> Download PDF');
-                })
-                .catch(function (err) {
-                    console.error('PDF error:', err);
-                    $btn.prop('disabled', false)
-                        .html('<i class="bi bi-file-pdf"></i> Download PDF');
+                // … every next group starts on a fresh page
+                pages.slice(1).forEach(function (pg) {
+                    worker = worker
+                        .get('pdf').then(function (pdf) { pdf.addPage(); })
+                        .from(pg).toContainer().toCanvas().toPdf();
                 });
-        };
 
-        // ── Fallback if logo fails to load ────────────────────
-        logoImg.onerror = function () {
-            logoImg = null;
-            logoImg = { failed: true };
-            logoImg.onload && logoImg.onload();
-        };
+                worker
+                    .get('pdf').then(function (pdf) {
+                        decoratePdfPages(pdf, logo, fileNo, revLabel, currentDate);
+                    })
+                    .save()
+                    .then(finish)
+                    .catch(function (err) {
+                        console.error('PDF error:', err);
+                        if (window.PB && PB.toast) PB.toast('PDF generation failed.', 'error');
+                        finish();
+                    });
+            } catch (err) {
+                console.error('PDF error:', err);
+                if (window.PB && PB.toast) PB.toast('PDF generation failed.', 'error');
+                finish();
+            }
+        });
     });
 }
 
+
 /* ════════════════════════════════════════════════════════
-   5. WORD DOCUMENT DOWNLOAD
-   Uses docx.js 7.x to build a proper .docx file
+   5. WORD DOWNLOAD — editable .docx built from the proposal
+      exactly as it is on screen (same content as the PDF):
+      - typed prices / selected radios become plain text
+      - unticked Basis of Design, Scope of Supply and
+        contents rows are left out
+      - images are embedded, each page group starts on a
+        new page (same grouping as the PDF)
+   Needs html-docx-js + FileSaver (loaded in the view).
 ════════════════════════════════════════════════════════ */
-function initWord(d) {
-    // ── Wait until docx is confirmed available ────────────────
-    // unpkg loads async so check after a short delay
-    function waitForDocx(callback, attempts) {
-        attempts = attempts || 0;
-        if (typeof docx !== 'undefined' && typeof docx.Document !== 'undefined') {
-            callback();
-        } else if (attempts < 20) {
-            setTimeout(function () { waitForDocx(callback, attempts + 1); }, 300);
-        } else {
-            $('#btnDownloadWord')
-                .prop('disabled', true)
-                .attr('title', 'Word library failed to load. Check your internet connection.')
-                .html('<i class="bi bi-exclamation-triangle"></i> Word unavailable');
+var WORD_CSS =
+    'body{font-family:Calibri,Arial,sans-serif;font-size:10.5pt;color:#12151f;}' +
+    'p{margin:3pt 0;}' +
+    'table{border-collapse:collapse;width:100%;margin-bottom:8pt;}' +
+    'td,th{border:1px solid #b8bdcc;padding:4pt 6pt;vertical-align:middle;font-size:10pt;text-align:left;}' +
+    'thead th{background:#f0f2f8;font-weight:bold;}' +
+    'td table,td table td{border:none;}' +
+    'td table td{padding:0 3pt;}' +
+    '.hdr td{border:none;padding:2pt;}' +
+    '.prop-company-name{color:#e73c25;font-size:15pt;font-weight:bold;}' +
+    '.prop-company-address{font-size:8.5pt;}' +
+    '.prop-ref-line{font-weight:bold;}' +
+    '.prop-cc-block{border:1px solid #b8bdcc;padding:4pt;font-size:9pt;}' +
+    '.prop-payment-table td{border:none;}' +
+    '.prop-price-total-row td{font-weight:bold;}';
+
+// Image → embedded PNG (data URL) with a fixed size Word understands
+function imageToDataUrl(src, maxW) {
+    return new Promise(function (resolve) {
+        var im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = function () {
+            try {
+                var w = im.naturalWidth || 150, h = im.naturalHeight || 150;
+                var c = document.createElement('canvas');
+                c.width = w; c.height = h;
+                c.getContext('2d').drawImage(im, 0, 0, w, h);
+                var outW = Math.min(w, maxW || 220);
+                resolve({ url: c.toDataURL('image/png'), w: outW, h: Math.round(h * outW / w) });
+            } catch (e) { resolve(null); }          // cross-origin image without CORS → skipped
+        };
+        im.onerror = function () { resolve(null); };
+        im.src = src;
+    });
+}
+
+// Keep only the inline styles Word handles well (drops var(--…) theme colours)
+function cleanWordStyle(el) {
+    var s = el.style, keep = [];
+    if (s.textAlign) keep.push('text-align:' + s.textAlign);
+    if (s.width && s.width.indexOf('var(') < 0) keep.push('width:' + s.width);
+    if (s.fontWeight) keep.push('font-weight:' + s.fontWeight);
+    if (s.verticalAlign) keep.push('vertical-align:' + s.verticalAlign);
+    if (s.fontSize && s.fontSize.indexOf('var(') < 0) keep.push('font-size:' + s.fontSize);
+    if (keep.length) el.setAttribute('style', keep.join(';'));
+    else el.removeAttribute('style');
+}
+
+function buildWordHtml(root) {
+    var clone = root.cloneNode(true);
+    var srcAll = root.querySelectorAll('*');
+    var dstAll = clone.querySelectorAll('*');
+    var drop = [], imgJobs = [];
+
+    // ── 1. walk original + copy in parallel (same order) ──
+    for (var i = 0; i < srcAll.length; i++) {
+        var s = srcAll[i], d = dstAll[i];
+        if (!d) continue;
+
+        // anything hidden on screen (e.g. rotating-table text when "No") is left out
+        if (window.getComputedStyle(s).display === 'none') { drop.push(d); continue; }
+
+        if (s.tagName === 'INPUT') {
+            var type = (s.type || 'text').toLowerCase();
+
+            if (type === 'checkbox') {
+                if (!s.checked) {
+                    var row = d.closest('#tblBasisOfDesign tr, #tblScopeOfSupply tr, .prop-edit-list tr, .prop-checklist li');
+                    if (row) drop.push(row);
+                }
+                drop.push(d);
+            } else if (type === 'radio') {
+                var lbl = d.closest('label');
+                if (!s.checked) drop.push(lbl || d);   // keep only the selected option's text
+                else drop.push(d);
+            } else {
+                var span = document.createElement('span');
+                span.textContent = s.value || '';
+                d.parentNode.replaceChild(span, d);    // typed / calculated value as plain text
+            }
+            continue;
         }
+
+        if (s.tagName === 'IMG') imgJobs.push({ src: s, dst: d });
     }
 
-    // Enable button only once docx is ready
-    $('#btnDownloadWord').prop('disabled', true)
-        .html('<i class="bi bi-hourglass-split"></i> Loading...');
+    drop.forEach(function (el) { if (el && el.parentNode) el.parentNode.removeChild(el); });
 
-    waitForDocx(function () {
-        $('#btnDownloadWord').prop('disabled', false)
-            .html('<i class="bi bi-file-word"></i> Download Word');
+    // ── 2. screen-only controls ──
+    clone.querySelectorAll('.bod-chk-col, .bod-del-col, .bod-actions, button')
+        .forEach(function (el) { el.parentNode && el.parentNode.removeChild(el); });
+    clone.querySelectorAll('[contenteditable]').forEach(function (el) { el.removeAttribute('contenteditable'); });
+
+    // ── 3. contents list → plain paragraphs (avoids double numbering in Word) ──
+    clone.querySelectorAll('.prop-checklist').forEach(function (ol) {
+        var div = document.createElement('div');
+        ol.querySelectorAll('li').forEach(function (li) {
+            var p = document.createElement('p');
+            p.textContent = '☑  ' + li.textContent.replace(/\s+/g, ' ').trim();
+            div.appendChild(p);
+        });
+        ol.parentNode.replaceChild(div, ol);
     });
 
-    // Actual click handler
+    // ── 4. company header → table (Word ignores flex layout) ──
+    var hdr = clone.querySelector('.prop-company-header');
+    if (hdr) {
+        var cols = root.querySelectorAll('.prop-company-header .prop-company-address > div');
+        var refs = root.querySelectorAll('.prop-company-header .prop-ref-line span');
+        var logo = hdr.querySelector('img');
+        var t = document.createElement('div');
+        t.innerHTML =
+            '<table class="hdr" style="width:100%"><tr>' +
+            '<td style="width:70px" class="logo-cell"></td>' +
+            '<td><span class="prop-company-name">Bullows Paint Equipment Private Limited</span><br/>' +
+            '<span class="prop-company-address">' + (cols[0] ? cols[0].innerHTML : '') + '</span></td>' +
+            '<td style="text-align:right" class="prop-company-address">' + (cols[1] ? cols[1].innerHTML : '') + '</td>' +
+            '</tr></table>' +
+            '<table class="hdr" style="width:100%"><tr>' +
+            '<td class="prop-ref-line">' + (refs[0] ? refs[0].textContent : '') + '</td>' +
+            '<td class="prop-ref-line" style="text-align:right">' + (refs[1] ? refs[1].textContent : '') + '</td>' +
+            '</tr></table>';
+        if (logo) t.querySelector('.logo-cell').appendChild(logo);   // keep the same <img> (already in imgJobs)
+        hdr.parentNode.replaceChild(t, hdr);
+    }
 
-    $('#btnDownloadWord').on('click', function () {
-        var $btn = $(this);
+    // ── 5. page breaks — same groups as the PDF ──
+    var first = true;
+    Array.prototype.slice.call(clone.children).forEach(function (el) {
+        var startsPage = el.classList && el.classList.contains('prop-section') &&
+            !el.classList.contains('prop-section-first') &&
+            !el.classList.contains('prop-no-break');
+        if (startsPage && !first) {
+            var br = document.createElement('br');
+            br.setAttribute('clear', 'all');
+            br.setAttribute('style', 'page-break-before:always');
+            clone.insertBefore(br, el);
+        }
+        if (el.classList && el.classList.contains('prop-section')) first = false;
+    });
 
-        // ── Safety check: docx library must be loaded ─────────
-        if (typeof docx === 'undefined' || typeof docx.Document === 'undefined') {
-            alert('Word library is still loading. Please wait a moment and try again.');
+    // ── 6. Word-friendly inline styles ──
+    clone.querySelectorAll('[style]').forEach(function (el) {
+        if (el.tagName !== 'BR') cleanWordStyle(el);
+    });
+
+    // ── 7. embed images ──
+    var jobs = imgJobs.map(function (j) {
+        if (!j.dst.isConnected && !clone.contains(j.dst)) return Promise.resolve();
+        var shownW = j.src.getBoundingClientRect().width;
+        var maxW = Math.min(shownW > 0 ? shownW : 220, 500);
+        return imageToDataUrl(j.src.currentSrc || j.src.src, maxW).then(function (r) {
+            if (!r) { j.dst.parentNode && j.dst.parentNode.removeChild(j.dst); return; }
+            j.dst.setAttribute('src', r.url);
+            j.dst.setAttribute('width', r.w);
+            j.dst.setAttribute('height', r.h);
+            j.dst.removeAttribute('style');
+        });
+    });
+
+    return Promise.all(jobs).then(function () {
+        return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + WORD_CSS +
+            '</style></head><body>' + clone.innerHTML + '</body></html>';
+    });
+}
+
+function initWord(salesNo) {
+    var $btn = $('#btnDownloadWord');
+    if (!$btn.length) return;
+
+    $btn.on('click', function () {
+        if (typeof htmlDocx === 'undefined' || typeof saveAs === 'undefined') {
+            PB.toast('Word library is still loading. Please try again in a moment.', 'warning');
             return;
         }
+        if (document.activeElement) document.activeElement.blur();   // commit any inline edit
 
         $btn.prop('disabled', true)
             .html('<i class="bi bi-hourglass-split"></i> Generating Word...');
 
-        try {
-            var doc = buildWordDoc(d);
-
-            docx.Packer.toBlob(doc).then(function (blob) {
-                saveAs(blob, 'Proposal_' + d.salesNo + '.docx');
-                $btn.prop('disabled', false)
-                    .html('<i class="bi bi-file-word"></i> Download Word');
-            }).catch(function (err) {
-                console.error('Packer error:', err);
-                $btn.prop('disabled', false)
-                    .html('<i class="bi bi-file-word"></i> Download Word');
-            });
-        } catch (err) {
-            console.error('Word generation error:', err);
+        function done() {
             $btn.prop('disabled', false)
                 .html('<i class="bi bi-file-word"></i> Download Word');
         }
-    });
-}
 
-function buildWordDoc(d) {
-
-    // ── Shorthand helpers ─────────────────────────────────────
-    var P   = docx.Paragraph;
-    var T   = docx.TextRun;
-    var H   = docx.HeadingLevel;
-    var AlignmentType = docx.AlignmentType;
-    var WidthType      = docx.WidthType;
-    var BorderStyle    = docx.BorderStyle;
-
-    // Accent colour (Bullows orange)
-    var ORANGE = 'E85D10';
-    var GRAY   = '5A5F78';
-    var LGRAY  = 'F0F2F8';
-
-    // ── Style helpers ─────────────────────────────────────────
-    function heading(text) {
-        return new P({
-            children: [new T({
-                text    : text,
-                bold    : true,
-                color   : ORANGE,
-                size    : 26,
-                font    : 'Calibri'
-            })],
-            spacing : { before: 240, after: 80 },
-            border  : {
-                bottom: { style: BorderStyle.SINGLE, size: 6,
-                          color: ORANGE, space: 4 }
-            }
-        });
-    }
-
-    function para(text, opts) {
-        opts = opts || {};
-        return new P({
-            children: [new T({
-                text  : text || '',
-                size  : opts.size  || 20,
-                bold  : opts.bold  || false,
-                color : opts.color || '12151F',
-                font  : 'Calibri',
-                italics: opts.italics || false
-            })],
-            spacing: { before: opts.before || 40, after: opts.after || 40 },
-            alignment: opts.align || AlignmentType.LEFT
-        });
-    }
-
-    function blankLine() {
-        return new P({ children: [new T({ text: '' })], spacing: { after: 80 } });
-    }
-
-    function sectionTitle(text) {
-        return new P({
-            children: [new T({
-                text : text.toUpperCase(),
-                bold : true,
-                size : 22,
-                font : 'Calibri',
-                color: ORANGE
-            })],
-            spacing: { before: 280, after: 80 },
-            border : {
-                bottom: { style: BorderStyle.SINGLE, size: 4,
-                          color: ORANGE, space: 4 }
-            }
-        });
-    }
-
-    // ── Table builder ─────────────────────────────────────────
-    function makeTable(headers, rows, colWidths) {
-        var Table    = docx.Table;
-        var TableRow = docx.TableRow;
-        var TableCell= docx.TableCell;
-        var ShadingType = docx.ShadingType;
-
-        var headerRow = new TableRow({
-            children: headers.map(function (h, i) {
-                return new TableCell({
-                    children: [new P({
-                        children: [new T({
-                            text : h, bold: true, size: 18,
-                            font: 'Calibri', color: GRAY
-                        })]
-                    })],
-                    width   : { size: colWidths ? colWidths[i] : 2500,
-                                type: WidthType.DXA },
-                    shading : { type: ShadingType.CLEAR, fill: LGRAY },
-                    margins : { top: 60, bottom: 60, left: 80, right: 80 }
+        buildWordHtml(document.getElementById('proposalContent'))
+            .then(function (html) {
+                var blob = htmlDocx.asBlob(html, {
+                    orientation: 'portrait',
+                    margins: { top: 720, right: 720, bottom: 720, left: 720, header: 360, footer: 360 }
                 });
+                saveAs(blob, 'Proposal_' + (salesNo || 'Proposal') + '.docx');
+                done();
             })
-        });
-
-        var dataRows = rows.map(function (row) {
-            return new TableRow({
-                children: row.map(function (cell, i) {
-                    var isHeader = (i === 0 && headers[0] !== 'Sr.');
-                    return new TableCell({
-                        children: [new P({
-                            children: [new T({
-                                text : String(cell || '—'),
-                                size : 18,
-                                bold : isHeader,
-                                font : 'Calibri',
-                                color: isHeader ? GRAY : '12151F'
-                            })]
-                        })],
-                        width  : { size: colWidths ? colWidths[i] : 2500,
-                                   type: WidthType.DXA },
-                        margins: { top: 60, bottom: 60, left: 80, right: 80 }
-                    });
-                })
+            .catch(function (err) {
+                console.error('Word error:', err);
+                PB.toast('Word generation failed.', 'error');
+                done();
             });
-        });
-
-        return new Table({
-            rows  : [headerRow].concat(dataRows),
-            width : { size: 100, type: WidthType.PERCENTAGE },
-            margins: { top: 0, bottom: 0 }
-        });
-    }
-
-    // ── Collect current price inputs from the page ────────────
-    var prices = [];
-    $('.price-input').each(function () { prices.push($(this).val() || ''); });
-
-    // ── Build document sections ───────────────────────────────
-    var children = [];
-
-    // ── 1. Company Header ─────────────────────────────────────
-    children.push(new P({
-        children: [new T({
-            text : 'Bullows Paint Equipment Private Limited',
-            bold : true, size: 36, color: ORANGE, font: 'Calibri'
-        })],
-        spacing: { after: 60 }
-    }));
-    children.push(para(
-        'Unit No. 404, Lodha Supremus 2, Plot no. F4 & F4/1 MIDC, Wagle Industrial Area, Thane 400 604',
-        { size: 16, color: GRAY }
-    ));
-    children.push(para(
-        'Mob: +91 84339 30782 | Email: bullows@bullows.com | www.bullows.com',
-        { size: 16, color: GRAY }
-    ));
-    children.push(para('CIN: U29221MH1963PTC012756', { size: 16, color: GRAY }));
-    children.push(blankLine());
-    children.push(para('BP/AVG/' + d.salesNo + '    ' + d.date, { bold: true }));
-    children.push(blankLine());
-
-    // ── 2. Client info table ──────────────────────────────────
-    children.push(makeTable(
-        ['Field', 'Details'],
-        [
-            ['Client Name',   d.companyName],
-            ['Attention',     d.contactPerson],
-            ['Project Title', 'Requirement of Paint Booth & Paint Drying Oven'],
-            ['Date',          d.date]
-        ],
-        [2500, 6500]
-    ));
-
-    // ── 3. Introduction ───────────────────────────────────────
-    children.push(blankLine());
-    children.push(sectionTitle('Introduction'));
-    children.push(para('Dear Sir,'));
-    children.push(para(
-        'We thankfully acknowledge receipt of your inquiry regarding your requirement ' +
-        'for the mentioned subject. We are pleased to submit herewith our proposal.'
-    ));
-    children.push(blankLine());
-    children.push(para('The contents of the proposal are as below:', { bold: true }));
-
-    var contents = [
-        '1. Basis of Design', '2. Scope of Supply',
-        '3. Technical Specifications for all equipment',
-        '4. Utility Requirements for the Plant',
-        '5. Make of Components', '6. Exclusion List',
-        '7. Price Bid', '8. Terms & Conditions'
-    ];
-    contents.forEach(function (item) {
-        children.push(new P({
-            children : [new T({ text: '☑  ' + item, size: 20, font: 'Calibri' })],
-            spacing  : { before: 30, after: 30 }
-        }));
-    });
-    children.push(blankLine());
-    children.push(para('Yours faithfully,', { align: AlignmentType.RIGHT }));
-    children.push(para('For Bullows Paint Equipment Private Limited',
-                        { bold: true, align: AlignmentType.RIGHT }));
-    children.push(blankLine());
-    children.push(blankLine());
-    children.push(para('Regional Manager — East & North',
-                        { align: AlignmentType.RIGHT, color: GRAY }));
-
-    // ── 4. Basis of Design ────────────────────────────────────
-    children.push(blankLine());
-    children.push(sectionTitle('Basis of Design'));
-    children.push(makeTable(
-        ['Parameter', 'Value'],
-        [
-            ['Component Dimension', 'L: ' + d.length + ' mm | W: ' + d.widthSize + ' mm | H: ' + d.heightSize + ' mm'],
-            ['Production',          d.production + ' Nos. per shift'],
-            ['Component Weight',    d.compWeight],
-            ['No. of Shifts / Day', d.shifts + ' Nos.'],
-            ['Effective Working Hrs', d.effectiveHrs + ' Hours'],
-            ['Working Days / Annum', d.workingDays],
-            ['Paint Type',          d.paintType],
-            ['Viscosity',           d.viscosity],
-            ['Primer & Topcoat DFT',d.dft],
-            ['No. of Colors',       d.noOfColors],
-            ['Specific Heat',       d.specificHeat],
-            ['Component Handling',  d.compHandling],
-            ['Cycle Time',          d.cycleTime + ' min'],
-            ['Loading & Unloading', d.loadUnload]
-        ],
-        [3000, 6000]
-    ));
-
-    // ── 5. Scope of Supply ────────────────────────────────────
-    children.push(blankLine());
-    children.push(sectionTitle('Scope of Supply'));
-    children.push(makeTable(
-        ['Sr.', 'Description', 'Qty.'],
-        [
-            ['1', 'Dry Type PaintBooth', '1 Set'],
-            ['2', 'Exhaust Ducting with Angle Supports', '1 Set'],
-            ['3', 'Electrical Control Panel and Cable Trays for Paint Booth', '1 Set']
-        ],
-        [600, 7400, 1000]
-    ));
-
-    // ── 6. Technical Specification ────────────────────────────
-    children.push(blankLine());
-    children.push(sectionTitle('Technical Specification for Paint Booth'));
-    children.push(makeTable(
-        ['Sr.', 'Description', 'Specification'],
-        [
-            ['1',  'Type', d.boothType],
-            ['2',  'Working Size (mm)', 'L: ' + d.boothW + ' | W: ' + d.boothD + ' | H: ' + d.boothH],
-            ['3',  'Extraction Chamber', 'L: ' + d.boothW + ' | W: ' + d.boothD3 + ' | H: ' + d.ecHeight],
-            ['7',  'Material of Construction (Booth)', d.pbMaterial],
-            ['',   'Material of Construction (EC)', d.ecMaterial],
-            ['10', 'Blower Type', 'Centrifugal Blower'],
-            ['',   'Exhaust Capacity', d.exhaustCap + ' m³/hr'],
-            ['',   'Motor Capacity', d.motorCap + ' HP'],
-            ['',   'Blower Mounting', d.blowerMounting],
-            ['',   'Illumination Level', d.luxLevel + ' Lux'],
-            ['',   'Lumens', d.lumens],
-            ['',   'Light Quantity', d.lightQty + ' Nos.']
-        ],
-        [500, 4000, 4500]
-    ));
-
-    // ── 7. Exclusions ─────────────────────────────────────────
-    children.push(blankLine());
-    children.push(sectionTitle('Exclusions'));
-    var excList = [
-        'All civil engineering work for Pit, Trench, RCC design.',
-        'All service utilities points piping up to off take points.',
-        'Material unloading and shifting to weatherproof shed at site.',
-        'Earthing and earthing pits — to be provided by the Customer.',
-        'Power correction equipment, if necessary, to be provided by Customer.',
-        'Compressor, Air dryer, Air receiver, generator set if required.',
-        'Shop and maintenance lighting other than equipment lighting specified.',
-        'Puncturing of roof for duct routing and sealing during erection.',
-        'Platform and ladder for inspection and sampling port, if required.',
-        'All rotating equipment placed outside should be protected by Customer.',
-        'Customer will provide forklift / stacker support during installation.',
-        'Site office, drinking water and toilet facility for site engineers.',
-        'Fire extinguishing system, water circulation pumps.',
-        'Chemical, paint, grit and all utilities required for trial/commissioning.',
-        'Pollution Control Certificate.',
-        'Unused & excess material will be taken back to Bullows.'
-    ];
-    excList.forEach(function (item, i) {
-        children.push(makeTable(
-            [],
-            [[String(i + 1), item]],
-            [500, 8500]
-        ));
-    });
-
-    // ── 8. Price Details ──────────────────────────────────────
-    children.push(blankLine());
-    children.push(sectionTitle('Price Details'));
-
-    var totalPrice = 0;
-    $('.price-input').each(function () {
-        totalPrice += parseFloat($(this).val()) || 0;
-    });
-    var discPct   = parseFloat($('#discountPercentage').val()) || 0;
-    var discAmt   = (totalPrice * discPct) / 100;
-    var finalP    = totalPrice - discAmt;
-    var gstPct    = parseFloat($('#gstPercentage').val()) || 18;
-    var gstAmt    = (finalP * gstPct) / 100;
-    var grossAmt  = finalP + gstAmt;
-
-    children.push(makeTable(
-        ['Sr.', 'Description', 'Qty.', 'Price (INR)'],
-        [
-            ['1', 'Dry Type Paint Booth', '1 Set', prices[0] || ''],
-            ['2', 'Exhaust Ducting with Angle Supports', '1 Set', prices[1] || ''],
-            ['3', 'Electrical Control Panel and Cable Trays', '1 Set', prices[2] || ''],
-            ['4', 'Erection & Commissioning', '1', prices[3] || ''],
-            ['5', 'Packing & Forwarding', '1', prices[4] || ''],
-            ['6', 'Freight, Insurance', "Buyer's Scope", prices[5] || ''],
-            ['', 'Total Price', '', totalPrice.toFixed(2)],
-            ['', 'Discount (' + discPct + '%)', '', discAmt.toFixed(2)],
-            ['', 'Final Best Price', '', finalP.toFixed(2)],
-            ['', 'GST (' + gstPct + '%)', '', gstAmt.toFixed(2)],
-            ['', 'Gross Amount', '', grossAmt.toFixed(2)]
-        ],
-        [500, 5000, 1200, 2300]
-    ));
-    children.push(para(
-        'HSN/SAC Code for Plant Equipment: 8424 2000 | Erection & Commissioning: 998731',
-        { size: 16, color: GRAY, italics: true }
-    ));
-
-    // ── 9. Terms & Conditions ─────────────────────────────────
-    children.push(blankLine());
-    children.push(sectionTitle('Terms & Conditions'));
-    children.push(makeTable(
-        ['Item', 'Details'],
-        [
-            ['1',              '18% GST applicable at extra. GST No: 27AAACB5489M1Z5'],
-            ['2',              'Any statutory variations in above taxes to be borne by the buyer.'],
-            ['Advance',        d.advance + ' %'],
-            ['DAP',            d.dap + ' %'],
-            ['Supply Before Dispatch', d.supplyBefore + ' %'],
-            ['Supply After Dispatch',  d.supplyAfter + ' %'],
-            ['Installation',   d.installation + ' %'],
-            ['Commissioning',  d.commissioning + ' %'],
-            ['Delivery',       (d.delivery || '12-14 weeks') + ' from DAP & receipt of Advance'],
-            ['Erection',       (d.erection  || '4-6 weeks')  + ' subject to site readiness'],
-            ['Validity',       '30 days, subject to confirmation thereafter']
-        ],
-        [2500, 6500]
-    ));
-    children.push(blankLine());
-    children.push(para(
-        'Warranty: 12 months from commissioning. Electrical items: 6 months back-to-back from dispatch.',
-        { bold: true, size: 18 }
-    ));
-    children.push(blankLine());
-    children.push(para('Yours faithfully,', { align: AlignmentType.RIGHT }));
-    children.push(para('For Bullows Paint Equipment Private Limited',
-                        { bold: true, align: AlignmentType.RIGHT }));
-    children.push(blankLine());
-    children.push(blankLine());
-    children.push(para('Regional Manager — East & North',
-                        { align: AlignmentType.RIGHT, color: GRAY }));
-    children.push(blankLine());
-    children.push(para(
-        'CC: Mr. Abhay V. Gurav – Sales and Application, Sr. Manager',
-        { size: 16, color: GRAY }
-    ));
-    children.push(para(
-        'Mr. Prashant R Waghulade — General Manager & Business Head',
-        { size: 16, color: GRAY }
-    ));
-
-    // ── Assemble document ─────────────────────────────────────
-    return new docx.Document({
-        creator : 'Bullows PaintBooth Pro',
-        title   : 'Proposal - ' + d.salesNo,
-        styles  : {
-            default: {
-                document: {
-                    run: { font: 'Calibri', size: 20, color: '12151F' }
-                }
-            }
-        },
-        sections: [{
-            properties: {
-                page: {
-                    margin: {
-                        top   : 720,   // 0.5 inch
-                        right : 720,
-                        bottom: 720,
-                        left  : 720
-                    }
-                }
-            },
-            children: children
-        }]
     });
 }
 
@@ -715,6 +496,8 @@ function initAlerts() {
         setTimeout(function () { $el.fadeOut(400, function () { $el.remove(); }); }, 4000);
     });
 }
+
+
 /* ════════════════════════════════════════════════════════
    7. BASIS OF DESIGN — edit values, include/exclude, add/delete items
 ════════════════════════════════════════════════════════ */
@@ -794,6 +577,7 @@ function initBasisOfDesign(baseUrl) {
             $row.find('.bod-desc').focus();
         }).fail(function () { PB.toast('Could not add item', 'error'); });
     });
+   
 
     // ── delete item ──
     $tbl.on('click', '.bod-del', function () {
@@ -811,19 +595,142 @@ function initBasisOfDesign(baseUrl) {
     });
 }
 
-/* Collect included Basis of Design rows (used by Word export) */
-function getBasisOfDesignRows() {
-    var rows = [];
-    $('#tblBasisOfDesign tbody tr').not('.bod-excluded').each(function () {
-        var $tr = $(this);
-        var label = $tr.hasClass('bod-custom')
-            ? $.trim($tr.find('.bod-desc').text())
-            : $.trim($tr.children('td').eq(2).text());
-        var $val = $tr.children('td').eq(3);
-        var value = $val.find('img').length ? 'Provided (attached)' : $.trim($val.text());
-        if (label || value) rows.push([label, value]);
+/* ════════════════════════════════════════════════════════
+   8. EDITABLE LISTS — Make List + Exclusions
+      inline edit, add item, delete item (saved per enquiry)
+════════════════════════════════════════════════════════ */
+/* ════════════════════════════════════════════════════════
+   8. EDITABLE LISTS — Make List + Exclusions
+      include/exclude (default + custom rows),
+      inline edit, add item, delete item (custom rows only)
+════════════════════════════════════════════════════════ */
+function initEditableLists(baseUrl) {
+    var $tables = $('.prop-edit-list');
+    if (!$tables.length) return;
+
+    function token() { return $('input[name="__RequestVerificationToken"]').val(); }
+
+    function renumber($tbl) {
+        var n = 0;
+        $tbl.find('tbody tr').each(function () {
+            var $no = $(this).find('.pl-no');
+            if (!$no.length) return;                         // heading rows
+            var $chk = $(this).find('.pl-chk');
+            var inc = !$chk.length || $chk.is(':checked');
+            $(this).toggleClass('pl-excluded', !inc);
+            $no.text(inc ? (++n) + '.' : '');
+        });
+    }
+
+    function rowHtml(listType, id) {
+        var chk = '<td class="bod-chk-col"><input type="checkbox" class="pl-chk" checked /></td>';
+        var del = '<td class="bod-del-col"><button type="button" class="bod-del pl-del" title="Delete item"><i class="bi bi-trash"></i></button></td>';
+        if (listType === 'Make') {
+            return '<tr data-id="' + id + '" class="pl-custom">' + chk +
+                '<td class="pl-no" style="text-align:center; color:var(--text-muted);"></td>' +
+                '<td class="pl-cell" contenteditable="true" data-field="Col1" data-ph="Equipment"></td>' +
+                '<td class="pl-cell" contenteditable="true" data-field="Col2" data-ph="Make"></td>' +
+                del + '</tr>';
+        }
+        return '<tr data-id="' + id + '" class="pl-custom">' + chk +
+            '<td class="pl-no" style="text-align:center;"></td>' +
+            '<td class="pl-cell" contenteditable="true" data-field="Col1" data-ph="Description"></td>' +
+            del + '</tr>';
+    }
+
+    $tables.each(function () { renumber($(this)); });
+
+    // ── checkbox: include / exclude ──
+    $tables.on('change', '.pl-chk', function () {
+        var $chk = $(this);
+        var $row = $chk.closest('tr');
+        var $tbl = $row.closest('table');
+        var checked = $chk.is(':checked');
+        renumber($tbl);
+
+        var req = ($row.data('default') !== undefined)
+            ? $.post(baseUrl + 'SetProposalDefaultIncluded', {
+                enquiryId: $tbl.data('enquiry-id'),
+                listType: $tbl.data('list-type'),
+                index: $row.data('default'),
+                included: checked,
+                __RequestVerificationToken: token()
+            })
+            : $.post(baseUrl + 'SaveProposalListItem', {
+                itemId: $row.data('id'),
+                field: 'IsIncluded',
+                value: checked ? 'true' : 'false',
+                __RequestVerificationToken: token()
+            });
+
+        function undo(msg) {
+            PB.toast(msg || 'Save failed', 'error');
+            $chk.prop('checked', !checked);
+            renumber($tbl);
+        }
+        req.done(function (res) { if (!res.success) undo(res.message); })
+            .fail(function (xhr) { undo('Save failed (' + xhr.status + ')'); });
     });
-    return rows;
+
+    // ── inline edit → save on blur ──
+    $tables.on('focus', '.pl-cell[contenteditable]', function () {
+        $(this).data('orig', $.trim($(this).text()));
+    });
+    $tables.on('keydown', '.pl-cell[contenteditable]', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); $(this).blur(); }
+    });
+    $tables.on('blur', '.pl-cell[contenteditable]', function () {
+        var $cell = $(this);
+        var value = $.trim($cell.text());
+        $cell.text(value);
+        if (value === $cell.data('orig')) return;
+
+        $.post(baseUrl + 'SaveProposalListItem', {
+            itemId: $cell.closest('tr').data('id'),
+            field: $cell.data('field'),
+            value: value,
+            __RequestVerificationToken: token()
+        }).done(function (res) {
+            if (!res.success) { PB.toast(res.message || 'Save failed', 'error'); $cell.text($cell.data('orig')); }
+        }).fail(function () {
+            PB.toast('Save failed', 'error'); $cell.text($cell.data('orig'));
+        });
+    });
+
+    // ── add item ──
+    $('.pl-add').on('click', function () {
+        var $tbl = $($(this).data('target'));
+        var listType = $tbl.data('list-type');
+
+        $.post(baseUrl + 'AddProposalListItem', {
+            enquiryId: $tbl.data('enquiry-id'),
+            listType: listType,
+            __RequestVerificationToken: token()
+        }).done(function (res) {
+            if (!res.success) { PB.toast(res.message || 'Could not add item', 'error'); return; }
+            var $row = $(rowHtml(listType, res.itemId));
+            $tbl.find('tbody').append($row);
+            renumber($tbl);
+            $row.find('.pl-cell').first().focus();
+        }).fail(function (xhr) {
+            console.error('AddProposalListItem failed', xhr.status, xhr.responseText);
+            PB.toast('Could not add item (' + xhr.status + ')', 'error');
+        });
+    });
+
+    // ── delete item (custom rows only) ──
+    $tables.on('click', '.pl-del', function () {
+        var $row = $(this).closest('tr');
+        var $tbl = $row.closest('table');
+        if (!confirm('Delete this item?')) return;
+
+        $.post(baseUrl + 'DeleteProposalListItem', {
+            itemId: $row.data('id'),
+            __RequestVerificationToken: token()
+        }).done(function (res) {
+            if (!res.success) { PB.toast(res.message || 'Delete failed', 'error'); return; }
+            $row.remove();
+            renumber($tbl);
+        }).fail(function () { PB.toast('Delete failed', 'error'); });
+    });
 }
-
-

@@ -127,9 +127,9 @@
         <button type="button" id="btnDownloadPDF" class="btn-pb-primary">
             <i class="bi bi-file-pdf"></i> Download PDF
         </button>
-        @*  <button type="button" id="btnDownloadWord" class="btn-pb-secondary">
+         <button type="button" id="btnDownloadWord" class="btn-pb-secondary">
             <i class="bi bi-file-word"></i> Download Word
-        </button> *@
+        </button>
     </div>
 
     <!-- ══════════════════════════════════════════════════
@@ -160,7 +160,7 @@
                         <div style="text-align:right; white-space:nowrap; font-weight:bold;">
                             Mob No.: +91 84339 30782<br />
                             CIN: U29221MH1963PTC012756<br />
-                            <a href="http://www.bullows.com" style="color:#E73C25;">www.bullows.com</a>
+                            <a href="https://www.bullows.com" style="color:#E73C25;">www.bullows.com</a>
                         </div>
 
                     </div>
@@ -459,37 +459,33 @@
                         <td style="text-align:center;">@(++sr)</td>
                         <td>Exhaust Ducting</td>
                         <td>
+                            Ducting details should be as per our standards.<br />
                             @if (Model.ExhaustDuctingSummary != null && Model.ExhaustDuctingSummary.HasData)
                             {
                                 var s = Model.ExhaustDuctingSummary;
-                                <text>
-                                    Common Ducting as per Layout<br />
-                                    Unpainted, GI @s.Thickness.ToString("0.#") mm Thk Exhaust ducting provided.<br />
-                                    Total Duct run length @s.TotalLengthM Mtr.<br />
-                                    @if (s.VerticalDuctCount > 0)
-                                    {
-                                        <text>Vertical Straight Duct - @s.VerticalDuctCount @(s.VerticalDuctCount == 1 ? "no" : "nos").<br /></text>
-                                    }
-                                    @if (s.HorizontalDuctCount > 0)
-                                    {
-                                        <text>Horizontal Straight Duct - @s.HorizontalDuctCount @(s.HorizontalDuctCount == 1 ? "no" : "nos").<br /></text>
-                                    }
-                                    @if (s.TotalBendCount > 0)
-                                    {
-                                        <text>90-degree bend - @s.TotalBendCount @(s.TotalBendCount == 1 ? "no" : "Nos").<br /></text>
-                                    }
-                                    <strong>Note: Additional Ducting required as per site condition needs to be ordered separately with Additional Charges.</strong>
-                                </text>
+                                string Nos(int n) => n == 1 ? "1 no." : n + " nos.";
+
+                                <text>@s.Thickness.ToString("0.0") mm Thick Unpainted MOC- G.I.</text><br />
+                                @if (s.VerticalDuctCount > 0)
+                                {
+                                    <text>Rectangular vertical straight duct – @Nos(s.VerticalDuctCount)</text><br />
+                                }
+                                @if (s.HorizontalDuctCount > 0)
+                                {
+                                    <text>Rectangular horizontal straight duct – @Nos(s.HorizontalDuctCount)</text><br />
+                                }
+                                @if (s.TotalBendCount > 0)
+                                {
+                                    <text>90 deg. rectangular bend – @Nos(s.TotalBendCount)</text><br />
+                                }
+                                <text>Total duct run length @s.TotalLengthM mtr.</text><br />
                             }
                             else
                             {
-                                <text>
-                                    Common Ducting as per Layout<br />
-                                    Unpainted GI Exhaust ducting provided.<br />
-                                    <strong>Note: Additional Ducting required as per site condition needs to be ordered separately with Additional Charges.</strong>
-                                </text>
-
+                                <text>Unpainted MOC- G.I. exhaust ducting.</text><br />
                             }
+                            Extra Ducts will be charged extra.
+                            Necessary duct supporting will be done by angle support from civil building wall.
                         </td>
                     </tr>
 
@@ -1158,105 +1154,118 @@
                 </tbody>
             </table>
         </div>
-
-        <!-- ── MAKE LIST OF PREFERRED BOUGHT OUT ───────────────────────── -->
+        <!-- ── MAKE LIST OF PREFERRED BOUGHT OUT ───────────────── -->
         <div class="prop-section prop-no-break">
-            <table class="prop-table">
+            <table class="prop-table prop-edit-list" id="tblMakeList"
+                   data-list-type="Make" data-enquiry-id="@p.EnquiryID">
                 <thead>
                     <tr>
-                        <th colspan="3" style="text-align:center; font-size:13px; font-weight:700; color:var(--text-primary); text-transform:none; letter-spacing:0;">
+                        <th colspan="5" style="text-align:center; font-size:13px; font-weight:700; color:var(--text-primary); text-transform:none; letter-spacing:0;">
                             MAKE LIST OF PREFERED BOUGHT OUT
                         </th>
                     </tr>
-                </thead>
-                <tbody>
-
-                    @* Column sub-headers *@
-                    <tr style="background:var(--bg-hover);">
-                        <td style="font-weight:700; color:var(--text-primary); width:60px;">Sr. No.</td>
-                        <td style="font-weight:700; color:var(--text-primary);">Equipment</td>
-                        <td style="font-weight:700; color:var(--text-primary);">Make</td>
-                    </tr>
-
                     <tr>
-                        <td style="color:var(--text-muted); text-align:center;">1.</td>
-                        <td>Blower</td>
-                        <td>Bullows/Mittal/Equivalent</td>
-                    </tr>
-                    <tr>
-                        <td style="color:var(--text-muted); text-align:center;">2.</td>
-                        <td>Electric Motors</td>
-                        <td>Siemens/Bharat Bijlee/Equivalent</td>
-                    </tr>
-                    <tr>
-                        <td style="color:var(--text-muted); text-align:center;">3.</td>
-                        <td>Electrical Cables</td>
-                        <td>Polycab/Equivalent</td>
-                    </tr>
-                    <tr>
-                        <td style="color:var(--text-muted); text-align:center;">4.</td>
-                        <td>Tube-Light</td>
-                        <td>TRI-FLP / Equivalent.</td>
-                    </tr>
-
-                    @* Section divider *@
-                    <tr>
-                        <td colspan="3" style="font-weight:600; color:var(--text-primary); background:var(--bg-hover);">
-                            Material of Construction for Sheet Metal
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td style="color:var(--text-muted); text-align:center;">5.</td>
-                        <td>GI/MS/SS 304</td>
-                        <td>Jindal /Essar</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- ── EXCLUSIONS ─────────────────────────────── -->
-        <div class="prop-section">
-            <table class="prop-table prop-exclusions">
-                <thead>
-                    <tr>
-                        <th colspan="2" class="excl-title">EXCLUSIONS</th>
-                    </tr>
-                    <tr>
-                        <th style="width:60px; text-align:center;">Sr.</th>
-                        <th>Description</th>
+                        <th class="bod-chk-col"></th>
+                        <th style="width:60px; text-align:center;">Sr. No.</th>
+                        <th>Equipment</th>
+                        <th>Make</th>
+                        <th class="bod-del-col"></th>
                     </tr>
                 </thead>
                 <tbody>
                     @{
-                        var exclusions = new[] {
-                                "All civil engineering work for Pit, Trench, RCC design.",
-                                "All service utilities points piping up to off take points.",
-                                "Material unloading and shifting to weatherproof shed at site.",
-                                "Earthing and earthing pits for electrical and instrumentation systems and control panels will be provided by the Customer.",
-                                "Power correction equipment, if necessary, to be provided by Customer.",
-                                "Compressor, Air dryer, Air receiver, generator set if required.",
-                                "Shop and maintenance lighting for building, Plant lighting other than equipment lighting specified.",
-                                "Puncturing of roof for duct routing and sealing during erection.",
-                                "If Required platform and ladder for inspection and sampling port.",
-                                "All Blowers & Rotating Equipment's and accessories placed outside in open to weather should be protected by suitable leak proof shed by Customer with due maintenance clear space all around the equipment.",
-                                "Customer will provide support of forklift, stacker in installation period whenever required.",
-                                "Site Office, Drinking water and toilet facility for our site engineers.",
-                                "Fire extinguishing system, its water circulation pumps and for the Shop including our equipment's.",
-                                "Chemical, Powder, paint, and all utilities required for trial and commissioning.",
-                                "Pollution Control Certificate.",
-                                "Unused & Excess Material Will Be Taken to Bullows.",
-                                "Working Platform in Booths."
-                                };
-                        int excIdx = 0;
-                        foreach (var ex in exclusions)
+                        int mi = -1;
+                    }
+                    @foreach (var d in PaintBooth.Database.ProposalLists.MakeDefaults)
+                    {
+                        mi++;
+                        if (d.IsHeading)
                         {
-                            excIdx++;
-                            <tr><td style="text-align:center;">@excIdx</td><td>@Html.Raw(ex)</td></tr>
+                            <tr class="pl-heading">
+                                <td class="bod-chk-col"></td>
+                                <td colspan="3">@d.Col1</td>
+                                <td class="bod-del-col"></td>
+                            </tr>
                         }
+                        else
+                        {
+                            bool off = Model.MakeExcludedDefaults.Contains(mi);
+                            <tr data-default="@mi" class="@(off ? "pl-excluded" : "")">
+                                <td class="bod-chk-col"><input type="checkbox" class="pl-chk" @(off ? "" : "checked") /></td>
+                                <td class="pl-no" style="text-align:center; color:var(--text-muted);"></td>
+                                <td>@d.Col1</td>
+                                <td>@d.Col2</td>
+                                <td class="bod-del-col"></td>
+                            </tr>
+                        }
+                    }
+
+                    @foreach (var m in Model.MakeListItems)
+                    {
+                        <tr data-id="@m.ItemID" class="pl-custom @(m.IsIncluded ? "" : "pl-excluded")">
+                            <td class="bod-chk-col"><input type="checkbox" class="pl-chk" @(m.IsIncluded ? "checked" : "") /></td>
+                            <td class="pl-no" style="text-align:center; color:var(--text-muted);"></td>
+                            <td class="pl-cell" contenteditable="true" data-field="Col1" data-ph="Equipment">@m.Col1</td>
+                            <td class="pl-cell" contenteditable="true" data-field="Col2" data-ph="Make">@m.Col2</td>
+                            <td class="bod-del-col"><button type="button" class="bod-del pl-del" title="Delete item"><i class="bi bi-trash"></i></button></td>
+                        </tr>
                     }
                 </tbody>
             </table>
+            <div class="bod-actions">
+                <button type="button" class="btn-pb-secondary pl-add" data-target="#tblMakeList">
+                    <i class="bi bi-plus-lg"></i> Add Item
+                </button>
+            </div>
+        </div>
+
+        <!-- ── EXCLUSIONS ─────────────────────────────── -->
+        <div class="prop-section">
+            <table class="prop-table prop-exclusions prop-edit-list" id="tblExclusions"
+                   data-list-type="Exclusion" data-enquiry-id="@p.EnquiryID">
+                <thead>
+                    <tr>
+                        <th colspan="4" class="excl-title">EXCLUSIONS</th>
+                    </tr>
+                    <tr>
+                        <th class="bod-chk-col"></th>
+                        <th style="width:60px; text-align:center;">Sr.</th>
+                        <th>Description</th>
+                        <th class="bod-del-col"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        int ei = -1;
+                    }
+                    @foreach (var ex in PaintBooth.Database.ProposalLists.ExclusionDefaults)
+                    {
+                        ei++;
+                        bool off = Model.ExclusionExcludedDefaults.Contains(ei);
+                        <tr data-default="@ei" class="@(off ? "pl-excluded" : "")">
+                            <td class="bod-chk-col"><input type="checkbox" class="pl-chk" @(off ? "" : "checked") /></td>
+                            <td class="pl-no" style="text-align:center;"></td>
+                            <td>@ex</td>
+                            <td class="bod-del-col"></td>
+                        </tr>
+                    }
+
+                    @foreach (var x in Model.ExclusionItems)
+                    {
+                        <tr data-id="@x.ItemID" class="pl-custom @(x.IsIncluded ? "" : "pl-excluded")">
+                            <td class="bod-chk-col"><input type="checkbox" class="pl-chk" @(x.IsIncluded ? "checked" : "") /></td>
+                            <td class="pl-no" style="text-align:center;"></td>
+                            <td class="pl-cell" contenteditable="true" data-field="Col1" data-ph="Description">@x.Col1</td>
+                            <td class="bod-del-col"><button type="button" class="bod-del pl-del" title="Delete item"><i class="bi bi-trash"></i></button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="bod-actions">
+                <button type="button" class="btn-pb-secondary pl-add" data-target="#tblExclusions">
+                    <i class="bi bi-plus-lg"></i> Add Item
+                </button>
+            </div>
         </div>
 
         <!-- ── PRICE DETAILS ─────────────────────────── -->
@@ -1641,8 +1650,12 @@
     @* FileSaver — must be before docx *@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
 
+ 
     @* docx UMD build — exposes window.docx globally *@
-    <script src="https://unpkg.com/docx@7.8.2/build/index.umd.min.js"></script>
+   @*  <script src="https://unpkg.com/docx@7.8.2/build/index.umd.min.js"></script> *@
+
+    @* HTML → .docx (exposes window.htmlDocx) *@
+    <script src="https://unpkg.com/html-docx-js@0.3.1/dist/html-docx.js"></script>
 
     @* our proposal logic — loaded AFTER all libraries above *@
     <script src="~/js/proposal.js" asp-append-version="true"></script>
@@ -1650,6 +1663,7 @@
         $(function () {
             initAutocomplete('@Url.Action("SearchEnquiryCode", "Costing")');
             initBasisOfDesign('@Url.Content("~/Costing/")');
+            initEditableLists('@Url.Content("~/Costing/")');
             initPriceCalc();
             initAlerts();
 
@@ -1659,62 +1673,11 @@
             });
 
             @if (hasData)
-            {
-                        <text>
-                        initPDF('@Model.ProposalDetails.SalesNO', '@(Model.PriceBIDDetails?.RevisionNo ?? 0)', '@DateTime.Now.ToString("dd/MM/yyyy")');
-                        initWord({
-                            salesNo        : '@Model.ProposalDetails.SalesNO',
-                            companyName    : '@Model.ProposalDetails.CompanyName',
-                            contactPerson  : '@Model.ProposalDetails.ContactPerson',
-                            date           : '@DateTime.Now.ToString("dd/MM/yyyy")',
-                            // Basis of Design
-                            length         : '@Model.ProposalDetails.Length',
-                            widthSize      : '@Model.ProposalDetails.WidthSize',
-                            heightSize     : '@Model.ProposalDetails.HeightSize',
-                            production     : '@Model.ProposalDetails.ProductionRequirement',
-                            compWeight     : '@Model.ProposalDetails.ComponantWeight',
-                            shifts         : '@Model.ProposalDetails.NumberofShifts',
-                            effectiveHrs   : '@Model.ProposalDetails.EffectiveWorking',
-                            workingDays    : '@Model.ProposalDetails.Workingdays',
-                            paintType      : '@Model.ProposalDetails.TypeOfPaintName',
-                            viscosity      : '@Model.ProposalDetails.Viscosity',
-                            dft            : '@Model.ProposalDetails.DFT',
-                            noOfColors     : '@Model.ProposalDetails.NoOfColors',
-                            specificHeat   : '@Model.ProposalDetails.SpecificHeat',
-                            compHandling   : '@Model.ProposalDetails.ComponantHandlingName',
-                            cycleTime      : '@Model.ProposalDetails.CycleTime',
-                            loadUnload     : '@Model.ProposalDetails.LoadingUnloading',
-                            // Technical spec
-                            boothType      : '@(Model.ProposalDetails.Category == "1" ? "Dry back paint booth" : "Water wash paint booth")',
-                            boothW         : '@Model.MaterialList?.W',
-                            boothD         : '@Model.MaterialList?.D',
-                            boothH         : '@Model.MaterialList?.H',
-                            boothD3        : '@Model.MaterialList?.D3',
-                            ecHeight       : '@Model.ProposalDetails.ExtractionChamberHeight',
-                            pbMaterial     : '@Model.MaterialList?.PaintBoothMaterial',
-                            ecMaterial     : '@Model.MaterialList?.ECMaterials',
-                            exhaustCap     : '@Model.MaterialList?.EXhaustCapacity',
-                            motorCap       : '@Model.MaterialList?.MotorCapacity',
-                            blowerMounting : '@Model.BlowerDetails.MountingTypes',
-                            luxLevel       : '@Model.MaterialList?.LuxLevel',
-                            lumens         : '@Model.MaterialList?.Lumens',
-                            lightQty       : '@Model.MaterialList?.TubelightQuantity',
-                            // Payment terms
-                            advance        : '@FormatPct(Model.PaymentTerms?.AdvancedPercentage)',
-                            dap            : '@FormatPct(Model.PaymentTerms?.DAPPercentage)',
-                            supplyBefore   : '@FormatPct(Model.PaymentTerms?.SUPPLYBEFOREDISPATCHPercentage)',
-                            supplyAfter    : '@FormatPct(Model.PaymentTerms?.SUPPLYAFTERDISPATCHPercentage)',
-                            installation   : '@FormatPct(Model.PaymentTerms?.INSTALLATIONPercentage)',
-                            commissioning  : '@FormatPct(Model.PaymentTerms?.COMMISSIONINGPercentage)',
-                            delivery       : '@Model.PaymentTerms?.DeliverySupplyperiod',
-                            erection       : '@Model.PaymentTerms?.EAndCPeriod',
-                            // Price
-                            poValue        : '@Model.PriceBIDDetails?.POVALUE',
-                            encCost        : '@Model.PriceBIDDetails?.EAndCCost',
-                            pandFCost      : '@Model.PriceBIDDetails?.PandFCost',
-                            insurance      : '@Model.PriceBIDDetails?.Insurance'
-                        });
-                        </text>
+                {
+                    <text>
+                            initPDF('@Model.ProposalDetails.SalesNO', '@(Model.PriceBIDDetails?.RevisionNo ?? 0)', '@DateTime.Now.ToString("dd/MM/yyyy")');
+                            initWord('@Model.ProposalDetails.SalesNO');
+                    </text>
             }
         });
     </script>

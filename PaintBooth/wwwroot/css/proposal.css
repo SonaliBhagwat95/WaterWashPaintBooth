@@ -463,6 +463,17 @@
         border-color: var(--accent);
     }
 
+/* Right-align the numbers inside price inputs */
+.prop-input.price-input,
+#totalPrice,
+#discountAmount,
+#finalPrice,
+#gstAmount,
+#grossAmount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 /* ── Radio toggle group ──────────────────────────────────────── */
 .prop-radio-group {
     display: flex;
@@ -485,7 +496,7 @@
         cursor: pointer;
     }
 
-/* ── Checklist inside proposal ───────────────────────────────── */
+/* ── Checklist inside proposal (checkbox first, like Basis of Design) ── */
 .prop-checklist {
     list-style: none;
     padding: 0;
@@ -494,8 +505,9 @@
 
     .prop-checklist li {
         display: flex;
-        justify-content: space-between;
+        justify-content: flex-start;
         align-items: center;
+        gap: 10px;
         padding: 7px 0;
         border-bottom: 1px solid var(--border);
         font-size: 13px;
@@ -506,12 +518,16 @@
             border-bottom: none;
         }
 
-    .prop-checklist input[type="checkbox"] {
-        width: 16px;
-        height: 16px;
-        accent-color: var(--accent);
-        cursor: pointer;
-    }
+/* Same checkbox look: contents list + Scope of Supply */
+.prop-checklist input[type="checkbox"],
+#tblScopeOfSupply .sos-chk {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
 
 /* ── Payment terms mini table inside doc ─────────────────────── */
 .prop-payment-table {
@@ -655,28 +671,32 @@
 
 
 /* ============================================================
-   PDF PAGE-BREAK RULES  —  SINGLE SOURCE OF TRUTH
-   (do not add page-break rules anywhere else in this file)
+   PDF PAGE RULES  —  SINGLE SOURCE OF TRUTH
+   Sections are put on new pages by proposal.js (pdf.addPage()),
+   one page group at a time. CSS below only keeps rows and
+   small blocks from being cut across a page boundary.
+   (do not add page-break-before rules anywhere in this file)
    ============================================================ */
 
-/* 1. The FIRST section flows directly under the company header on page 1.
-      Mark it in the .cshtml with:  class="prop-section prop-section-first"  */
-.prop-section-first {
-    page-break-before: auto !important;
-    break-before: auto !important;
-    page-break-inside: auto !important;
-    break-inside: auto !important;
+/* 1. Page groups — created by proposal.js only while the PDF is generated.
+      Each group is rendered on its own, without #proposalContent around it,
+      so it carries the document's base text styles itself. */
+.prop-page {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-primary);
 }
 
-/* 2. Every OTHER section starts on a fresh page */
-.prop-section + .prop-section:not(.prop-section-first) {
-    page-break-before: always;
-    break-before: page;
-}
+    /* no trailing margin at the end of a page group → never spills a blank page */
+    .prop-page > :last-child,
+    .prop-page > :last-child .prop-table:last-child {
+        margin-bottom: 0 !important;
+    }
 
-/* 3. Sections and tables MUST be splittable so tall tables
-      (Technical Spec, Control Panel) flow instead of being sliced */
+/* 2. Sections and tables MUST be splittable so tall tables
+      (Technical Spec, Control Panel) flow over several pages */
 .prop-section,
+.prop-section-first,
 .prop-table,
 .prop-page1,
 .prop-flow {
@@ -684,48 +704,47 @@
     break-inside: auto;
 }
 
-/* 4. Only rows are protected from being cut across a page boundary */
+/* 3. Only rows are protected from being cut across a page boundary */
 tr {
     page-break-inside: avoid;
     break-inside: avoid;
 }
 
-/* 5. Keep column header with body when a table continues */
+/* 4. Keep column header with body when a table continues */
 thead {
     display: table-header-group;
 }
 
-/* 6. Keep a section title with the content below it */
+/* 5. Keep a section title with the content below it */
 .prop-section-title {
     page-break-after: avoid;
     break-after: avoid;
 }
 
-/* 7. Company header: never split it, but never reserve the page either */
+/* 6. Company header: never split it */
 .prop-company-header {
     page-break-inside: avoid;
     break-inside: avoid;
-    page-break-after: auto;
-    break-after: auto;
 }
 
-/* 8. Small blocks kept intact (moved as a unit, not split) */
+/* 7. Small blocks kept intact (moved as a unit, not split) */
 .prop-signature,
 .prop-cc-block,
 .prop-payment-table,
 .prop-doc-footer,
-.prop-price-total-row {
+.prop-price-total-row,
+.pb-keep,
+.prop-no-break {
     page-break-inside: avoid;
     break-inside: avoid;
 }
 
-/* Optional manual page break helper */
-.prop-page-start {
-    page-break-before: always;
-    break-before: page;
-}
 
 /* ── Compact page-1 spacing so the letter fits on one page ───── */
+.prop-section-first {
+    margin-bottom: 0 !important;
+}
+
 .prop-page1,
 .prop-flow {
     margin: 0 !important;
@@ -739,26 +758,6 @@ thead {
         .prop-page1 .prop-table td {
             padding: 5px 10px !important;
         }
-
-    .prop-page1 p {
-        margin: 5px 0 !important;
-    }
-
-    .prop-page1 .prop-checklist li {
-        padding: 3px 0 !important;
-    }
-
-    .prop-page1 .prop-signature {
-        margin-top: 16px !important;
-    }
-
-    .prop-page1 .prop-signature-name {
-        margin-top: 12px !important;
-    }
-    /* Tighter page-1 letter so it fits with the client table */
-    .prop-page1 .prop-flow {
-        margin: 0 !important;
-    }
 
     .prop-page1 p {
         margin: 3px 0 !important;
@@ -786,93 +785,6 @@ thead {
         padding: 8px 12px !important;
     }
 
-/* the section wrapper itself shouldn't add its 28px bottom gap on page 1 */
-.prop-section-first {
-    margin-bottom: 0 !important;
-}
-
-/* Right-align the numbers inside price inputs */
-.prop-input.price-input,
-#totalPrice,
-#discountAmount,
-#finalPrice,
-#gstAmount,
-#grossAmount {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-/* ── PDF export: always white page ───────────────────── */
-#proposalContent.pdf-export {
-    --bg-body: #ffffff;
-    --bg-surface: #ffffff;
-    --bg-card: #ffffff;
-    --bg-elevated: #f5f6fa;
-    --bg-muted: #f0f2f8;
-    --text-primary: #12151f;
-    --text-secondary: #3a3f55;
-    --text-muted: #5a5f78;
-    --border: #d0d4e0;
-    background: #ffffff !important;
-    color: #12151f !important;
-}
-
-    #proposalContent.pdf-export * {
-        color: inherit;
-        border-color: #d0d4e0 !important;
-        box-shadow: none !important;
-    }
-
-    #proposalContent.pdf-export table,
-    #proposalContent.pdf-export td {
-        background: #ffffff !important;
-        color: #12151f !important;
-    }
-
-        /* Label column in client/spec tables (Client Name, Address, etc.) */
-        #proposalContent.pdf-export th,
-        #proposalContent.pdf-export td:first-child {
-            background: #f0f2f8 !important;
-            color: #3a3f55 !important;
-        }
-
-    /* Keep the brand colours */
-    #proposalContent.pdf-export .prop-company-name,
-    #proposalContent.pdf-export a {
-        color: #e73c25 !important;
-    }
-/* ── Terms & Conditions: compact, fits on one page ─────── */
-.prop-tc {
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-}
-
-    .prop-tc .prop-table th,
-    .prop-tc .prop-table td {
-        padding: 4px 10px !important;
-        font-size: 11.5px;
-        line-height: 1.35;
-    }
-
-    .prop-tc .tc-muted {
-        font-size: 11px !important;
-        color: var(--text-muted);
-    }
-
-    .prop-tc .tc-note div {
-        margin-top: 3px;
-    }
-
-    /* Payment terms inner table */
-    .prop-tc .prop-payment-table {
-        margin: 0;
-    }
-
-        .prop-tc .prop-payment-table td {
-            padding: 1px 6px !important;
-            font-size: 11px;
-            line-height: 1.3;
-            border: none !important;
-        }
 
 /* ── Terms & Conditions: balanced spacing, fits on one page ── */
 .prop-tc {
@@ -880,16 +792,20 @@ thead {
     padding: 6px 0 0 0 !important;
 }
 
-    .prop-tc .prop-table th,
-    .prop-tc .prop-table td {
-        padding: 7px 12px !important;
-        font-size: 12.5px;
-        line-height: 1.5;
+    .prop-tc .prop-table {
+        margin-bottom: 0 !important;
     }
 
-    .prop-tc .prop-table thead th {
-        padding: 9px 12px !important;
-    }
+        .prop-tc .prop-table th,
+        .prop-tc .prop-table td {
+            padding: 7px 12px !important;
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+
+        .prop-tc .prop-table thead th {
+            padding: 9px 12px !important;
+        }
 
     .prop-tc .tc-muted {
         font-size: 12px !important;
@@ -915,6 +831,7 @@ thead {
     /* Signature block */
     .prop-tc .prop-signature {
         margin-top: 18px !important;
+        margin-bottom: 0 !important;
         padding: 0 !important;
     }
 
@@ -937,88 +854,58 @@ thead {
     .prop-tc .prop-cc-block {
         text-align: left;
         margin-top: 12px !important;
-        padding: 6px 12px !important;
+        margin-bottom: 0 !important;
+        padding: 6px 12px 8px 12px !important;
         font-size: 12px;
         line-height: 1.5;
     }
-    /* No trailing space after the last element, so nothing spills onto the next page */
-    .prop-tc,
-    .prop-tc .prop-signature,
-    .prop-tc .prop-cc-block {
-        margin-bottom: 0 !important;
-        padding-bottom: 0 !important;
-    }
 
-        .prop-tc .prop-cc-block {
-            padding-bottom: 8px !important; /* keep the CC box's own inner padding */
-        }
 
-        .prop-tc .prop-table {
-            margin-bottom: 0 !important;
-        }
-/* ── Control Panel spec: balanced rows, fits on 2 pages ── */
-.prop-cp .prop-table {
-    margin-bottom: 0 !important;
-}
-
-    .prop-cp .prop-table th,
-    .prop-cp .prop-table td {
-        padding: 7px 12px !important;
-        font-size: 12.5px;
-        line-height: 1.45;
-    }
-
-    .prop-cp .prop-table thead th {
-        padding: 9px 12px !important;
-        font-size: 13px !important;
-    }
-
-    /* Inner HP / Kw / Qty / Total Kw tables keep their own tight padding */
-    .prop-cp .prop-table td td {
-        padding: 0 4px !important;
-        border: none !important;
-        line-height: 1.45;
-    }
-
-/* Radio buttons in "Degree Of Protection" row */
-.prop-cp .prop-radio-group {
-    gap: 12px;
-}
-
-    .prop-cp .prop-radio-group label {
-        font-size: 12.5px;
-    }
-
-    .prop-cp .prop-radio-group input[type="radio"] {
-        width: 13px;
-        height: 13px;
-        margin: 0;
-    }
-/* Keep a heading row together with the row(s) after it */
-.pb-keep {
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-/* No trailing space after the Control Panel section,
-   so the next section doesn't get pushed one page too far */
+/* ── Control Panel spec: balanced rows ───────────────────────── */
 .prop-cp {
     margin-bottom: 0 !important;
     padding-bottom: 0 !important;
 }
 
-/* 2b. Small sections that continue on the same page as the previous one */
-.prop-section + .prop-section.prop-no-break:not(.prop-section-first) {
-    page-break-before: auto !important;
-    break-before: auto !important;
-    margin-top: 0 !important;
-}
+    .prop-cp .prop-table {
+        margin-bottom: 0 !important;
+    }
 
-/* Keep the small block together, so it moves to the next page whole
-   if it ever doesn't fit (e.g. when Basis of Design grows) */
-.prop-no-break {
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
+        .prop-cp .prop-table th,
+        .prop-cp .prop-table td {
+            padding: 7px 12px !important;
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+
+        .prop-cp .prop-table thead th {
+            padding: 9px 12px !important;
+            font-size: 13px !important;
+        }
+
+        /* Inner HP / Kw / Qty / Total Kw tables keep their own tight padding */
+        .prop-cp .prop-table td td {
+            padding: 0 4px !important;
+            border: none !important;
+            line-height: 1.45;
+        }
+
+    .prop-cp .prop-radio-group {
+        gap: 12px;
+    }
+
+        .prop-cp .prop-radio-group label {
+            font-size: 12.5px;
+        }
+
+        .prop-cp .prop-radio-group input[type="radio"] {
+            width: 13px;
+            height: 13px;
+            margin: 0;
+        }
+
+
+/* ── Basis of Design: include/exclude, inline edit, add/delete ── */
 .bod-chk-col, .bod-del-col {
     width: 36px;
     text-align: center;
@@ -1063,36 +950,93 @@ thead {
     margin-top: 10px;
 }
 
-/* PDF export: hide controls and unchecked rows */
-.pdf-export .bod-chk-col,
-.pdf-export .bod-del-col,
-.pdf-export .bod-actions,
-.pdf-export tr.bod-excluded {
-    display: none !important;
+
+/* ============================================================
+   PDF EXPORT — always white page
+   proposal.js adds .pdf-export to each .prop-page copy that
+   html2pdf renders (the screen keeps its own theme).
+   ============================================================ */
+.pdf-export {
+    --bg-body: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-card: #ffffff;
+    --bg-elevated: #f5f6fa;
+    --bg-muted: #f0f2f8;
+    --bg-hover: #f0f2f8;
+    --text-primary: #12151f;
+    --text-secondary: #3a3f55;
+    --text-muted: #5a5f78;
+    --border: #d0d4e0;
+    background: #ffffff !important;
+    color: #12151f !important;
 }
 
-.pdf-export [data-ph]:empty::before {
-    content: "" !important;
-}
-/* Contents list — checkbox first, like Basis of Design */
-.prop-checklist li {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 10px;
-}
-
-    .prop-checklist li input[type="checkbox"] {
-        flex: 0 0 auto;
-        margin: 0;
-        accent-color: var(--accent);
+    .pdf-export * {
+        color: inherit;
+        border-color: #d0d4e0 !important;
+        box-shadow: none !important;
     }
-/* Scope of Supply — same checkbox look as Basis of Design */
-#tblScopeOfSupply .sos-chk,
-.prop-checklist input[type="checkbox"] {
-    accent-color: var(--accent);
-    width: 15px;
-    height: 15px;
-    margin: 0;
+
+    .pdf-export table,
+    .pdf-export td {
+        background: #ffffff !important;
+        color: #12151f !important;
+    }
+
+    /* Label column in client/spec tables (Client Name, Address, etc.) */
+    .pdf-export th,
+    .pdf-export td:first-child {
+        background: #f0f2f8 !important;
+        color: #3a3f55 !important;
+    }
+
+    /* Keep the brand colours */
+    .pdf-export .prop-company-name,
+    .pdf-export a {
+        color: #e73c25 !important;
+    }
+
+    /* Hide screen-only controls and unchecked rows */
+    .pdf-export .bod-chk-col,
+    .pdf-export .bod-del-col,
+    .pdf-export .bod-actions,
+    .pdf-export tr.bod-excluded {
+        display: none !important;
+    }
+
+    .pdf-export [data-ph]:empty::before {
+        content: "" !important;
+    }
+/* ── Editable lists: Make List + Exclusions ───────────────────── */
+.pl-cell[contenteditable="true"] {
+    cursor: text;
+    outline: none;
+}
+
+    .pl-cell[contenteditable="true"]:hover {
+        background: color-mix(in srgb, var(--accent) 8%, transparent);
+    }
+
+    .pl-cell[contenteditable="true"]:focus {
+        box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+.pl-heading td {
+    font-weight: 600;
+    color: var(--text-primary);
+    background: var(--bg-hover);
+}
+/* ── Make List / Exclusions: include / exclude ── */
+.pl-chk {
     cursor: pointer;
+    accent-color: var(--accent);
+}
+
+.prop-edit-list tr.pl-excluded td:not(.bod-chk-col) {
+    opacity: .4;
+}
+
+/* unticked rows are not printed */
+.pdf-export tr.pl-excluded {
+    display: none !important;
 }

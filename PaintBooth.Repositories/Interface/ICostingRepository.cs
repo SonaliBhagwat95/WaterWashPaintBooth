@@ -83,5 +83,12 @@ namespace PaintBooth.Repositories.Interface
         void DeleteBasisOfDesignItem(int enquiryId, string rowKey);
         ControlPanelDetails GetControlPanelDetails(int enquiryId);
         List<DuctAccessoryWeightDto> GetDuctAccessoryWeights(string salesNo);
+
+        List<ProposalListItem> GetProposalList(int enquiryId, string listType);
+        bool SaveProposalListItem(int itemId, string field, string value);
+        ProposalListItem? AddProposalListItem(int enquiryId, string listType);
+        bool DeleteProposalListItem(int itemId);
+        HashSet<int> GetExcludedDefaults(int enquiryId, string listType);
+        void SetDefaultIncluded(int enquiryId, string listType, int index, bool included);
     }
 }
