@@ -741,6 +741,18 @@ namespace PaintBooth.Controllers
                                 "3" => "Epoxy",
                                 _ => viewModel.ProposalDetails.TypeOfPaint
                             };
+                        viewModel.ProposalDetails.ConveyorName =
+                        viewModel.ProposalDetails.ConveyorName?.ToString()?.Trim() switch
+                        {
+                            "1" => "EOT Crane",
+                            "2" => "Hoist",
+                            "3" => "Overhead Conveyor",
+                            "4" => "Overhead Manual Push Pull",
+                            "5" => "Motorized Floor Conveyor",
+                            "6" => "Motorized Floor Trolley",
+                            "7" => "Manually Push Pull Trolley",
+                            _ => null
+                        };
                         viewModel.ProposalDetails.DraftType=
                         viewModel.ProposalDetails.DraftType switch
                         {

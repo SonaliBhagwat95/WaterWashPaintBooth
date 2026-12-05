@@ -262,6 +262,8 @@
             bool Inc(string key) => !bodMap.TryGetValue(key, out var r) || r.IsIncluded;
 
             var p = Model.ProposalDetails;
+            
+
             var fixedRows = new List<(string Key, string Label, string Default)>
         {
         ("Components",       "Components",                          NS(p.Component)),
@@ -273,7 +275,8 @@
         ("Dimension",        "Component Dimension in mm",           NSDim(p.Length, p.WidthSize, p.HeightSize)),
         ("Production",       "Production",                          NS(p.ProductionRequirement)),
         ("PaintConsumption", "Paint Consumption per day",           NS(p.Paint)),
-        ("MaterialHandling", "Material Handling",                   NS(p.ComponentHandling)),
+        // ("MaterialHandling", "Material Handling",                   NS(p.ComponentHandling)),
+        ("MaterialHandling", "Material Handling", p.ComponentHandling == "Applicable" ? NS(p.ConveyorName) : NS(p.ComponentHandling)),
         ("PaintDrying",      "Component Paint Drying",              "Not Specified"),
         ("Temperature",      "Temperature",                         "Ambient 10 – 35 Deg C (Natural drying)"),
         };

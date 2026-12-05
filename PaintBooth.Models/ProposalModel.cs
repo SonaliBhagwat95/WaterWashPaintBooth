@@ -24,6 +24,7 @@
         public double Weight { get; set; }
         public int ProductionRequirement { get; set; }
         public string ComponentHandling { get; set; }
+        public string ConveyorName { get; set; }
         public double Viscosity { get; set; }
         public double DFT { get; set; }
         

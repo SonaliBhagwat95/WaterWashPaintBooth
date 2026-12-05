@@ -672,7 +672,8 @@ namespace PaintBooth.Repositories.Repositories
                         DoorType = co.DoorType,
                         DoorSubType = co.DoorSubType,
                         DoorWidth = (decimal)co.DoorWidth,
-                        DoorHeight = (decimal)co.DoorHeight
+                        DoorHeight = (decimal)co.DoorHeight,
+                        ConveyorName= co.Conveyor,
                     }).FirstOrDefault();
         }
 

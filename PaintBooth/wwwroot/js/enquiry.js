@@ -605,13 +605,19 @@ $(function () {
 
         if (val === 'Applicable' || val === '1') {
             $('#conveyorTypeDiv').show();
-        } else {
+        }
+        // else {
+        //     $('#conveyorTypeDiv').hide();
+        //     $('#conveyorSubTypeDiv').hide();
+        //     $('#conveyorNumberDiv').hide();
+        //     $('#carryCapacityDiv').hide();
+        //     $('#pitchDiv').hide();
+        //     $('#speedDiv').hide();
+        // }
+        else {
             $('#conveyorTypeDiv').hide();
-            $('#conveyorSubTypeDiv').hide();
-            $('#conveyorNumberDiv').hide();
-            $('#carryCapacityDiv').hide();
-            $('#pitchDiv').hide();
-            $('#speedDiv').hide();
+            $('#drpConveyor').val('');     // clear the hidden selection
+            toggleConveyorType();          // hides sub type, number, capacity, pitch, speed and EOT cutout fields, and clears the cutout values
         }
     }
 
