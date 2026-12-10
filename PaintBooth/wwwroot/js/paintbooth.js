@@ -171,7 +171,8 @@ function ductRowNetWeight(type, lenMM) {
 }
 
 function ductRowGrossWeight(type, lenMM) {
-    return Math.round(ductRowNetWeight(type, lenMM) * 1.10);   // +10% wastage
+    //return Math.round(ductRowNetWeight(type, lenMM) * 1.10);   // +10% wastage
+    return Math.round(ductRowNetWeight(type, lenMM) * 2);   // +10% wastage
 }
 
 function buildDuctRowHtml(idx, type, lenMM, dir, orient, netWt, grossWt) {

@@ -69,6 +69,8 @@
         public double ECSheetThickness { get; set; }
         public string MotorType { get; set; }
         public string ImagePath { get; set; }
+        public decimal? EOTCutoutLength { get; set; }
+        public decimal? EOTCutoutWidth { get; set; }
 
     }
 }

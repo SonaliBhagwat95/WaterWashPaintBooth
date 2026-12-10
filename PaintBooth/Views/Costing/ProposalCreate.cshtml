@@ -53,6 +53,11 @@
                         && (Model.ProposalDetails?.DoorWidth ?? 0) > 0
                         && (Model.ProposalDetails?.DoorHeight ?? 0) > 0;
 
+
+    var cutoutWidth = Model.ProposalDetails?.EOTCutoutWidth ?? 0;
+    var cutoutLength = Model.ProposalDetails?.EOTCutoutLength ?? 0;
+    var showEOTCutoutSize = cutoutWidth > 0 && cutoutLength > 0;
+
     // Image/Photo/Drawing (Basis of Design row 3)
     var imgPath = (Model.ProposalDetails?.ImagePath ?? "").Trim();
     bool hasImg = !string.IsNullOrEmpty(imgPath);
@@ -458,7 +463,7 @@
                         <td>Extraction Chamber</td>
                         <td>@Model.MaterialList?.ECMaterials @Model.MaterialList?.ECSheetThickness mm Thk sheets with MS Supporting Structure</td>
                     </tr>
-                    <tr>
+                    @* <tr>
                         <td style="text-align:center;">@(++sr)</td>
                         <td>Exhaust Ducting</td>
                         <td>
@@ -490,8 +495,54 @@
                             Extra Ducts will be charged extra.
                             Necessary duct supporting will be done by angle support from civil building wall.
                         </td>
-                    </tr>
+                    </tr> *@
+                    <tr>
+                        <td style="text-align:center;">@(++sr)</td>
+                        <td>Exhaust Ducting</td>
+                        <td>
+                            @if (Model.ExhaustDuctingSummary != null && Model.ExhaustDuctingSummary.HasData)
+                            {
+                                var s = Model.ExhaustDuctingSummary;
+                                int sets = Math.Max(1, Model.ProposalDetails?.NoOfBlowers ?? 1);
 
+                                double totalHeight = Math.Round((s.DuctHeightFromFFLMm + s.VerticalLengthMm) / 1000.0, 1);
+                                double aboveShed = Math.Min(3, totalHeight);
+                                double shedHeight = Math.Round(totalHeight - aboveShed, 1);
+
+                                string Nos(int n) => n == 1 ? "1 no." : n + " Nos.";
+                                string setText = sets == 1 ? "1 Set" : sets + " Sets";
+
+                                <div>Unpainted, GI @s.Thickness.ToString("0.0") mm thick Exhaust ducting provided considering length @s.TotalLengthM Mtrs.</div>
+                                <div>
+                                    <span id="shedHeight" class="duct-edit" contenteditable="true">@shedHeight.ToString("0.#")</span> Mtr. Shed height and
+                                    <span id="aboveShed" class="duct-edit" contenteditable="true">@aboveShed.ToString("0.#")</span> Mtr. above shed and
+                                    necessary duct supporting will be done from Wall.
+                                </div>
+                                <div>Total Duct height from FFL <span id="totalDuctHeight">@totalHeight.ToString("0.#")</span> m.</div>
+
+                                if (s.VerticalDuctCount > 0)
+                                {
+                                    <div>Vertical Straight Duct - @Nos(s.VerticalDuctCount) X @setText</div>
+                                }
+                                if (s.HorizontalDuctCount > 0)
+                                {
+                                    <div>Horizontal Straight Duct - @Nos(s.HorizontalDuctCount) X @setText</div>
+                                }
+                                if (s.TotalBendCount > 0)
+                                {
+                                    <div>90-degree bend - @Nos(s.TotalBendCount) X @setText</div>
+                                }
+                                <div class="duct-zero" id="bend135Row">
+                                    135-degree bend - <span id="bend135" class="duct-edit" contenteditable="true">0</span> Nos. X @setText
+                                </div>
+                            }
+                            else
+                            {
+                                <div>Unpainted MOC- G.I. exhaust ducting.</div>
+                            }
+                            <div><strong>Note:</strong> - Additional Ducting required as per site conditions needs to be ordered separately with Additional Charges.</div>
+                        </td>
+                    </tr>
                     <tr>
                         <td style="text-align:center;">@(++sr)</td>
                         <td>Exhaust Duct Supports</td>
@@ -629,6 +680,18 @@
                             {
                                 <br />
                                 <text>Size: @Model.ProposalDetails.DoorWidth.ToString("0") mm W X @Model.ProposalDetails.DoorHeight.ToString("0") mm H</text>
+                            }
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="text-align:center;">@(++sr)</td>
+                        <td>Component entry exit</td>
+                        <td>
+                            Top cut out will be provided with Pneumatic Closure for Crane access
+                            @if (showEOTCutoutSize)
+                            {
+                                <br />
+                                <text>Size: @cutoutWidth.ToString("0") mm W x @cutoutLength.ToString("0") mm Length.</text>
                             }
                         </td>
                     </tr>

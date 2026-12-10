@@ -674,6 +674,8 @@ namespace PaintBooth.Repositories.Repositories
                         DoorWidth = (decimal)co.DoorWidth,
                         DoorHeight = (decimal)co.DoorHeight,
                         ConveyorName= co.Conveyor,
+                        EOTCutoutLength= co.EOTCutoutLength,
+                        EOTCutoutWidth= co.EOTCutoutWidth,
                     }).FirstOrDefault();
         }
 
