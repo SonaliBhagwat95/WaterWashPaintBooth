@@ -497,7 +497,24 @@ function initAlerts() {
     });
 }
 
+/* ════════════════════════════════════════════════════════
+   6b. EXHAUST DUCTING — editable shed height / above shed
+════════════════════════════════════════════════════════ */
+function initDuctEdit() {
+    function num(sel) { return parseFloat($(sel).text()) || 0; }
+    function r2(v) { return Math.round(v * 100) / 100; }
 
+    // Shed height or above shed changed: update length and total
+    $(document).on('input', '#shedHeight, #aboveShed', function () {
+        $('#ductLength').text(r2(num('#shedHeight')));
+        $('#totalDuctHeight').text(r2(num('#shedHeight') + num('#aboveShed')));
+    });
+
+    // No Enter key (it would add a new line inside the box)
+    $(document).on('keydown', '.duct-edit', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); $(this).blur(); }
+    });
+}
 /* ════════════════════════════════════════════════════════
    7. BASIS OF DESIGN — edit values, include/exclude, add/delete items
 ════════════════════════════════════════════════════════ */

@@ -598,6 +598,9 @@
                         <i class="bi bi-floppy"></i> Save BO Calculations
                     </span>
                 </button>
+                <button type="button" id="btnExportBO" class="btn-pb-secondary">
+                    <i class="bi bi-file-earmark-excel"></i> Export BO Sheet
+                </button>
                 <a asp-controller="Costing"
                    asp-action="BOCalculations_Index"
                    class="btn-pb-secondary">
@@ -614,12 +617,13 @@
 
     <script>
         // Razor writes plain values only — keeps the JS checker happy
+       
         var boPage = {
             isEdit: @Json.Serialize(hasData),
             isApproved: @Json.Serialize(Model.IsBOApproved),
-            rateUrl: '@Url.Action("GetItemRate", "Costing")'
+            rateUrl: '@Url.Action("GetItemRate", "Costing")',
+            exportUrl: '@Url.Action("ExportBOSheet", "Costing")'
         };
-
         // ── Item Code → fetch rate (grid rows, additional BO rows and the Add BO modal) ──
         $(document).on('blur', '.additional-item-code', function () {
             var $input = $(this);
@@ -670,7 +674,30 @@
                     $rateInput.trigger('input');
                 });
         });
+        // ── Export BO Sheet ──
+        $(document).on('click', '#btnExportBO', function () {
+            var dto = { Light: [], Exhaust: [], Filter: [], Additional: [] };
 
+            $('#lightGrid tbody .additional-item-code').each(function () { dto.Light.push($.trim($(this).val())); });
+            $('#exhaustGrid tbody .additional-item-code').each(function () { dto.Exhaust.push($.trim($(this).val())); });
+            $('#filterGrid tbody .additional-item-code').each(function () { dto.Filter.push($.trim($(this).val())); });
+
+            $('#boComponentTableBody tr[data-row]').each(function () {
+                var $r = $(this);
+                var desc = $.trim($r.children('td').eq(1).text());
+                var code = $.trim($r.find('[data-f="itemcode"]').val());
+                var qty = parseFloat($r.find('[data-f="qty"]').val()) || 1;
+                if (desc || code) dto.Additional.push({ Description: desc, ItemCode: code, Qty: qty });
+            });
+
+            var $f = $('<form method="post"></form>').attr('action', boPage.exportUrl);
+            $f.append($('<input type="hidden" name="enquiryCode">').val($('#hiddenEnquiryCode').val()));
+            $f.append($('<input type="hidden" name="itemsJson">').val(JSON.stringify(dto)));
+            $f.append($('#boForm input[name="__RequestVerificationToken"]').first().clone());
+            $('body').append($f);
+            $f.trigger('submit');
+            $f.remove();
+        });
         $(function () {
             initAutocomplete('@Url.Action("SearchEnquiryCode", "Costing")');
             initSearch('@Url.Action("BOCalculations_Create", "Costing")');

@@ -134,6 +134,17 @@ function initSearch(searchUrl) {
             updateVal($res, '#hAddRMWeight');
             updateVal($res, '#hAddRMCost');
 
+            /* ── Exhaust ducting table (duct rows + accessory rows) ── */
+            var newDuctBody = $res.find('#ductTableBody').html();
+            if (newDuctBody) {
+                $('#ductTableBody').html(newDuctBody);
+                replaceFoot('#ductTable', $res.find('#ductTable tfoot').html());
+                $('#ductCount').text($res.find('#ductCount').text());
+            }
+            updateText($res, '#dispDuctWeight');
+            updateDuctCost();      // recompute amounts + total, then refreshes grand total
+            /* ──────────────────────────────────────────────────────── */
+
             /* Show data sections */
             $('#divCostingData').show();
             PB.toast('Data loaded for ' + code, 'success');
@@ -246,15 +257,12 @@ function initComponents() {
     // ── Seed rowIndex from Razor-rendered rows ──────────────
     var rowIndex = $('#componentTableBody tr[data-row]').length;
     // ── Default inline-editable rows ──────────────────────────
+    // (Sampling Inspection Platform, Vertical/Horizontal Structure, Cross bracing
+    //  and Ladder now live in the Exhaust Ducting table, so they are not seeded here.)
     var defaultRMRows = [
         'Blower Resting Structure',
         'Paint Arrestor Filter frame',
         'Ceiling Filter Frame',
-        'Sampling Inspection Platform',
-        'Vertical Straight Structure',
-        'Horizontal Structure',
-        'Cross bracing',
-        'Ladder',
         'Operator Platform',
         'Safety railing'
     ];
@@ -274,7 +282,7 @@ function initComponents() {
             '<td><button type="button" class="btn-comp-del" data-row="' + rowIndex + '" title="Remove"><i class="bi bi-trash"></i></button></td>'
         );
     }
-    
+
     function seedDefaultRows() {
         $('#compEmptyRow').hide();
 
@@ -445,55 +453,7 @@ function initComponents() {
 
         updateGrandTotal();
     }
-    /* ════════════════════════════════════════════════════════
-   DUCT ACCESSORY WEIGHTS → fill matching inline RM rows
-════════════════════════════════════════════════════════ */
-    /* ════════════════════════════════════════════════════════
-       DUCT ACCESSORY WEIGHTS → fill matching inline RM rows
-    ════════════════════════════════════════════════════════ */
-    function getCostingSalesNo() {
-        return $.trim(
-            $('#txtEnquiryCode').val() ||                 // create page (search box)
-            $('#SalesNo').val() ||                        // asp-for="SalesNo" hidden / readonly input
-            $('#hSalesNo').val() ||                       // any hidden field you keep it in
-            $('[name="SalesNo"]').val() ||
-            $('#costingForm').data('salesno') || ''       // <form data-salesno="@Model.SalesNo">
-        );
-    }
 
-    function loadDuctAccessoryWeights() {
-        var salesNo = getCostingSalesNo();
-        console.log('[DuctAcc] salesNo =', salesNo);
-        if (!salesNo) { console.warn('[DuctAcc] no SalesNo on page → skipped'); return; }
-
-        $.get('/Costing/GetDuctAccessoryWeights', { salesNo: salesNo })
-            .done(function (res) {
-                console.log('[DuctAcc] response', res);
-                if (!res || !res.success || !res.rows) return;
-
-                res.rows.forEach(function (acc) {
-                    var $tr = $('#componentTableBody tr[data-row]').filter(function () {
-                        return $.trim($('td', this).eq(1).text()).toLowerCase() === acc.name.toLowerCase();
-                    }).first();
-
-                    if (!$tr.length) { console.warn('[DuctAcc] no row for', acc.name); return; }
-
-                    var $qty = $tr.find('[data-f="qty"]');
-                    var $uw = $tr.find('[data-f="uw"]');
-                    var $tw = $tr.find('[data-f="tw"]');
-
-                    if (!$qty.length) { console.warn('[DuctAcc] row has no inputs (saved text row):', acc.name); return; }
-                    if ((parseFloat($qty.val()) || 0) > 0) { console.log('[DuctAcc] kept user value:', acc.name); return; }
-
-                    $qty.val(acc.qty);
-                    $uw.val(Number(acc.unitWeight).toFixed(2));
-                    $tw.val(Number(acc.totalWeight).toFixed(0)).trigger('input');
-                });
-            })
-            .fail(function (xhr) {
-                console.error('[DuctAcc] request failed', xhr.status, this.url);
-            });
-    }
     function updateGrandTotal() {
         // strip all commas before parsing — handles Indian number format 64,89,674
         function cleanNum(id) {
@@ -503,14 +463,18 @@ function initComponents() {
         var panelCost = cleanNum('hTotalPriceofPanels');
         var frameCost = cleanNum('hTotalPriceofFrame');
         var addRMCost = cleanNum('hAddRMCost');
+        var ductCost = cleanNum('hDuctCost');          // ← NEW: exhaust ducting (ducts + accessories)
 
-        var grandTotal = panelCost + frameCost + addRMCost;
+        var grandTotal = panelCost + frameCost + addRMCost + ductCost;
 
         $('#dispTotalRM').text(Math.round(grandTotal).toLocaleString('en-IN'));
         $('#hTotalCostOfRawMaterials').val(Math.round(grandTotal));
         console.log($('#hTotalPriceofPanels').val());
         console.log($('#hTotalPriceofFrame').val());
     }
+    // updateDuctCost() (global, bottom of file) fires this whenever duct rates change
+    $(document).on('comp:totals', updateGrandTotal);
+
     function renumberRows() {
         $('#componentTableBody tr[data-row]').each(function (i) {
             $('td:first', this).text(i + 1);
@@ -528,9 +492,8 @@ function initComponents() {
         recalcTotals();
         updateCompCount();
     }
-    // Always ensure the 2 default inline rows, plus any existing rows
+    // Always ensure the default inline rows, plus any existing rows
     seedDefaultRows();
-    loadDuctAccessoryWeights();          // ← NEW
 
     $(document).on('comp:reload', function () {
         rowIndex = $('#componentTableBody tr[data-row]').length;
@@ -550,7 +513,6 @@ function initComponents() {
             updateCompCount();
         }
         seedDefaultRows();          // ← ensure defaults after any reload
-        loadDuctAccessoryWeights();      // ← NEW
     });
 }
 /* ════════════════════════════════════════════════════════
@@ -572,3 +534,25 @@ function updateVal($src, selector) {
     var val = $src.find(selector).val();
     if (val !== undefined) $(selector).val(val);
 }
+
+/* ════════════════════════════════════════════════════════
+   EXHAUST DUCTING — amount = gross weight × rate
+   (covers both duct rows and accessory rows: every <tr data-gross>)
+════════════════════════════════════════════════════════ */
+function updateDuctCost() {
+    var total = 0;
+    $('#ductTableBody tr[data-gross]').each(function () {
+        var gross = parseFloat($(this).data('gross')) || 0;
+        var rate = parseFloat($(this).find('.duct-rate').val()) || 0;
+        var amt = gross * rate;
+        $(this).find('.duct-amt').text(Math.round(amt).toLocaleString('en-IN'));
+        total += amt;
+    });
+    var t = Math.round(total);
+    $('#ductTotalAmount, #dispDuctCost').text(t.toLocaleString('en-IN'));
+    $('#hDuctCost').val(t);
+
+    $(document).trigger('comp:totals');     // ← NEW: refresh Total Cost of RM
+}
+$(document).on('input', '#ductTableBody .duct-rate', updateDuctCost);
+$(function () { updateDuctCost(); });

@@ -298,10 +298,26 @@ namespace PaintBooth.Business
             return new Point2D(v.X + (c.X - p.X) * sc,
                                v.Y + (c.Y - p.Y) * sc);
         }
+        const double WALL_BELOW_DUCT = 3000;   // duct runs 3 m above the wall top
+
+        public static double WallTopZ(double ductHeightFromFFL, double ductTopZ, double cutZ, double cutSize)
+        {
+            double top = ductHeightFromFFL;                                  // shed height from the proposal
+            if (cutZ > 0 && cutSize > 0) top = Math.Max(top, cutZ + cutSize / 2);   // wall must still cover the cutout
+            return Math.Max(top, 0);
+        }
+
+        public static double WallTopZ(ClientGAInfo i) =>
+            WallTopZ(i.DuctHeightFromFFL, i.DuctTopZ, i.DuctCutZ, i.DuctCutSize);
+
+
+
         /// <summary>
         /// Elevation: client-style duct callout — balloon 5 above a note block, leader from the
         /// "St. duct" line to the vertical duct leg. Placed just outside the duct, kept inside the frame.
         /// </summary>
+        /// 
+
         private void AddDuctNote(IList<Entity> ents, ClientGAInfo info,
                                  Func<Point3D, Point2D> toSheet, string layer = null)
         {
@@ -555,7 +571,7 @@ namespace PaintBooth.Business
             double boothTop = info.OverallHeight;                      // booth silhouette top
             double y0 = -info.WallMargin, y1 = W + info.WallMargin;    // wall extent
             double topH = info.DuctHeightFromFFL > 0 ? info.DuctHeightFromFFL : info.DuctTopZ;
-            double wallTop = Math.Max(topH, info.DuctTopZ) + 300;      // same as 3D wall
+            double wallTop = WallTopZ(info);
 
             // duct cut-outs (Y range + Z range) — no bricks inside them
             var cuts = new List<(double ya, double yb, double za, double zb)>();
@@ -1343,7 +1359,7 @@ namespace PaintBooth.Business
             double wx0 = ecRear + info.WallDistance;                    // inner face (booth side)
             double wx1 = wx0 + info.WallThickness;                      // outer face (duct side)
             double topH = info.DuctHeightFromFFL > 0 ? info.DuctHeightFromFFL : info.DuctTopZ;
-            double wallTop = Math.Max(topH, info.DuctTopZ) + 300;
+            double wallTop = WallTopZ(info);
 
             double cut = info.DuctCutSize, cz0 = 0, cz1 = 0;
             bool hasCut = info.DuctCutZ > 0 && cut > 0;
@@ -1426,6 +1442,30 @@ namespace PaintBooth.Business
             }
             if (hasCut) VDim(info.DuctCutZ, wx1, off * 2);                              // e.g. 2795
             VDim(topH, Math.Max(Math.Max(info.DuctMaxX, wx1), info.AccessoryMaxX), off * 2);                            // e.g. 15000
+            #endregion
+
+            #region wall top → duct top dimension (3000)
+            //double ductTop = Math.Max(topH, info.DuctTopZ);
+            double ductTop = wallTop + WALL_BELOW_DUCT;      // = FFL value + 3000 = proposal total height
+            if (ductTop - wallTop > 1)
+            {
+                double legX = info.DuctLegX > 0 ? info.DuctLegX : info.DuctMaxX;
+
+                var w0 = P(wx0, wallTop);                       // top of wall (booth-side corner)
+                var d0 = P(wx0, ductTop);                       // same X, at duct top height
+                var dEnd = P(legX, ductTop);                    // duct top on the sheet
+                double xd = w0.X - sgn * off;                   // dimension line on the booth side, clear of the duct stack
+
+                L(w0, new Point2D(xd - sgn * 2, w0.Y));         // extension line at wall top
+                L(new Point2D(xd - sgn * 2, d0.Y), dEnd);       // extension line out to the duct top
+                L(new Point2D(xd, w0.Y), new Point2D(xd, d0.Y));
+                Arrow(new Point2D(xd, w0.Y), 0, -1);
+                Arrow(new Point2D(xd, d0.Y), 0, 1);
+
+                double mid = (w0.Y + d0.Y) / 2;
+                TV(new Point2D(xd - sgn * 1, mid), $"{ductTop - wallTop:0}", bodyLeft: !outLeft);       // value: 3000
+                TV(new Point2D(xd + sgn * 1, mid), "DUCT ABOVE WALL", bodyLeft: outLeft);               // label
+            }
             #endregion
 
             #region horizontal dims below floor

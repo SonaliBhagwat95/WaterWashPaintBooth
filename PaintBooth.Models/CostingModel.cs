@@ -24,6 +24,7 @@ namespace PaintBooth.Models
         public double TotalCostOfRawMaterials { get; set; }
         public double AddRMWeight { get; set; }
         public double AddRMCost { get; set; }
+        public List<DuctAccessoryWeightDto> DuctAccessoryList { get; set; } = new();
 
         public List<MaterialModel> Materials { get; set; }
         public List<CostingAdditionalRM> AdditionalRMList { get; set; }

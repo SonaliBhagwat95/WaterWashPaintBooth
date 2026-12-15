@@ -59,6 +59,10 @@ namespace PaintBooth.Repositories.Interface
         void SaveBOItemRates(string enquiryCode, string itemRatesJson, int userId);
         List<BOItemRate> GetSavedBOItemRates(string enquiryCode);
         PriceDetailsTable? GetSavedBODetails(string enquiryCode);
+         public CostingSummary? GetCostOfItems(string enquiryCode);
+        public void SaveCostingSummary(CostingSummary s, int userId);
+        public void SaveExhaustDuctingCosts(int enquiryId, List<ExhaustDuctingModel> rows, int userId);
+
         //List<MaterialModel> GetAllMaterial();
         List<MaterialModel> GetAllMaterialForBO();
         MaterialModel GetMaterialById(int id);
@@ -90,5 +94,6 @@ namespace PaintBooth.Repositories.Interface
         bool DeleteProposalListItem(int itemId);
         HashSet<int> GetExcludedDefaults(int enquiryId, string listType);
         void SetDefaultIncluded(int enquiryId, string listType, int index, bool included);
+        void SaveDuctAccessoryCosts(string salesNo, List<DuctAccessoryWeightDto> rows);
     }
 }

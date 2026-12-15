@@ -1,4 +1,3 @@
-
 @model PaintBooth.Models.CostingModel
 @{
     ViewData["Title"] = "Raw Material Costing";
@@ -13,6 +12,9 @@
         : new List<ExhaustDuctingModel>();
 
     var ductNetTotal = (double)ductList.Sum(x => x.DuctNetWeight);
+    var accList = Model.DuctAccessoryList;
+    var accWeight = accList.Sum(x => Convert.ToDouble(x.TotalWeight));
+    var ductGrossTotal = (double)ductList.Sum(x => x.DuctGrossWeight) + accWeight;
     var rmWeightPanelsCombined = Model.RMWeightOfPanels + ductNetTotal;
 
     Func<PaintBooth.Models.PaintBoothModel, bool> isMetalBaffle = x =>
@@ -124,7 +126,7 @@
      SECTIONS 2-4 — hidden until search loads data
 ══════════════════════════════════════════════════════ -->
 <div id="divCostingData" style="@(isEdit ? "" : "display:none;")">
-
+    <input type="hidden" id="hDuctCost" name="DuctCost" value="0" />
     <!-- ── SECTION 2: PANEL TABLE ─────────────────────────────── -->
     <div class="pb-card mb-3">
         <div class="form-section-title">
@@ -173,15 +175,15 @@
                                     @(string.IsNullOrEmpty(item.DisplayPanelPosition)
                                                                 ? item.PanelPosition
                                                                 : item.DisplayPanelPosition)
-                        </td>
-                        <td class="num" style="text-align:center;">@item.StandardPanelWidthForD.ToString("F0")</td>
-                        <td class="num" style="text-align:center;">@item.EqualPanelWidthByH.ToString("F0")</td>
-                        <td class="num" style="text-align:center;">@item.SheetThickness.ToString("F1")</td>
-                        <td class="num" style="text-align:center;">@item.NoofPanels</td>
-                        <td class="num">@item.PanelWeight.ToString("F2")</td>
-                        <td class="num">@((item.PanelWeight * 1.10).ToString("F2"))</td>
-                    </tr>
-                                        }
+                                </td>
+                                <td class="num" style="text-align:center;">@item.StandardPanelWidthForD.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.EqualPanelWidthByH.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.SheetThickness.ToString("F1")</td>
+                                <td class="num" style="text-align:center;">@item.NoofPanels</td>
+                                <td class="num">@item.PanelWeight.ToString("F2")</td>
+                                <td class="num">@((item.PanelWeight * 1.10).ToString("F2"))</td>
+                            </tr>
+                        }
                     }
                 </tbody>
                 @if (panelList.Any())
@@ -251,15 +253,15 @@
                                         @(string.IsNullOrEmpty(item.DisplayPanelPosition)
                                                                         ? item.PanelPosition
                                                                         : item.DisplayPanelPosition)
-                            </td>
-                            <td class="num" style="text-align:center;">@item.StandardPanelWidthForD.ToString("F0")</td>
-                            <td class="num" style="text-align:center;">@item.EqualPanelWidthByH.ToString("F0")</td>
-                            <td class="num" style="text-align:center;">@item.SheetThickness.ToString("F1")</td>
-                            <td class="num" style="text-align:center;">@item.NoofPanels</td>
-                            <td class="num">@item.PanelWeight.ToString("F2")</td>
-                            <td class="num">@((item.PanelWeight * 1.10).ToString("F2"))</td>
-                        </tr>
-                                                }
+                                    </td>
+                                    <td class="num" style="text-align:center;">@item.StandardPanelWidthForD.ToString("F0")</td>
+                                    <td class="num" style="text-align:center;">@item.EqualPanelWidthByH.ToString("F0")</td>
+                                    <td class="num" style="text-align:center;">@item.SheetThickness.ToString("F1")</td>
+                                    <td class="num" style="text-align:center;">@item.NoofPanels</td>
+                                    <td class="num">@item.PanelWeight.ToString("F2")</td>
+                                    <td class="num">@((item.PanelWeight * 1.10).ToString("F2"))</td>
+                                </tr>
+                            }
                         }
                     </tbody>
                     @if (ecList.Any())
@@ -332,15 +334,15 @@
                                     @(string.IsNullOrEmpty(item.DisplayPanelPosition)
                                                                 ? item.PanelPosition
                                                                 : item.DisplayPanelPosition)
-                        </td>
-                        <td class="num" style="text-align:center;">@item.StandardPanelWidthForD.ToString("F0")</td>
-                        <td class="num" style="text-align:center;">@item.EqualPanelWidthByH.ToString("F0")</td>
-                        <td class="num" style="text-align:center;">@item.SheetThickness.ToString("F1")</td>
-                        <td class="num" style="text-align:center;">@item.NoofPanels</td>
-                        <td class="num">@item.PanelWeight.ToString("F2")</td>
-                        <td class="num">@((item.PanelWeight * 1.10).ToString("F2"))</td>
-                    </tr>
-                                        }
+                                </td>
+                                <td class="num" style="text-align:center;">@item.StandardPanelWidthForD.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.EqualPanelWidthByH.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.SheetThickness.ToString("F1")</td>
+                                <td class="num" style="text-align:center;">@item.NoofPanels</td>
+                                <td class="num">@item.PanelWeight.ToString("F2")</td>
+                                <td class="num">@((item.PanelWeight * 1.10).ToString("F2"))</td>
+                            </tr>
+                        }
                     }
                 </tbody>
                 @if (mbList.Any())
@@ -408,15 +410,15 @@
                                     @(string.IsNullOrEmpty(item.DisplayPanelPosition)
                                                                 ? item.PanelPosition
                                                                 : item.DisplayPanelPosition)
-                        </td>
-                        <td class="num" style="text-align:center;">@item.StandardPanelWidthForD.ToString("F0")</td>
-                        <td class="num" style="text-align:center;">@item.EqualPanelWidthByH.ToString("F0")</td>
-                        <td class="num" style="text-align:center;">@item.SheetThickness.ToString("F1")</td>
-                        <td class="num" style="text-align:center;">@item.NoofPanels</td>
-                        <td class="num">@item.PanelWeight.ToString("F2")</td>
-                        <td class="num">@((item.PanelWeight * 1.10).ToString("F2"))</td>
-                    </tr>
-                                        }
+                                </td>
+                                <td class="num" style="text-align:center;">@item.StandardPanelWidthForD.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.EqualPanelWidthByH.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.SheetThickness.ToString("F1")</td>
+                                <td class="num" style="text-align:center;">@item.NoofPanels</td>
+                                <td class="num">@item.PanelWeight.ToString("F2")</td>
+                                <td class="num">@((item.PanelWeight * 1.10).ToString("F2"))</td>
+                            </tr>
+                        }
                     }
                 </tbody>
                 @if (tpList.Any())
@@ -439,7 +441,7 @@
 
 
     <!-- ── SECTION: EXHAUST SYSTEM TABLE ──────────────────────── -->
-    <div class="pb-card mb-3">
+    @*     <div class="pb-card mb-3">
         <div class="form-section-title">
             <i class="bi bi-pipe"></i>
             Exhaust System Details
@@ -514,6 +516,119 @@
                 }
             </table>
         </div>
+    </div> *@
+    <div class="pb-card mb-3">
+        <div class="form-section-title">
+            <i class="bi bi-pipe"></i>
+            Exhaust System Details
+            <span class="cost-row-count">
+                <span id="ductCount">@ductList.Count</span> components
+            </span>
+        </div>
+        <div class="cost-table-wrap">
+            <table class="cost-table" id="ductTable">
+                <thead>
+                    <tr>
+                        <th style="width:54px;">Item</th>
+                        <th>Component</th>
+                        <th style="text-align:center;">Direction / Length</th>
+                        <th class="num" style="text-align:center;">Width</th>
+                        <th class="num" style="text-align:center;">Height</th>
+                        <th class="num" style="text-align:center;">Thickness</th>
+                        <th class="num">Weight (kg)</th>
+                        <th class="num">Gross Weight (kg)</th>
+                        <th style="min-width:130px;">Item Code</th>
+                        <th class="num" style="min-width:100px;">Rate (₹/kg)</th>
+                        <th class="num">Amount (₹)</th>
+                    </tr>
+                </thead>
+                <tbody id="ductTableBody">
+                    @if (!ductList.Any() && !accList.Any())
+                    {
+                        <tr id="ductEmptyRow">
+                            <td colspan="11"><div class="cost-empty"><i class="bi bi-inbox"></i> No exhaust ducting data</div></td>
+                        </tr>
+                    }
+                    else
+                    {
+                        int j = 0;
+                        foreach (var item in ductList)
+                        {
+                            j++;
+                            <tr data-gross="@item.DuctGrossWeight.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                <td>@j</td>
+                                <td>@item.BendType</td>
+                                <td style="text-align:center;">
+                                    @(item.BendType == "Duct"
+                                        ? (item.DuctLength.HasValue ? item.DuctLength.Value + " mm" : "—")
+                                        : (string.IsNullOrEmpty(item.BendDirection) ? "—" : item.BendDirection))
+                                </td>
+                                <td class="num" style="text-align:center;">@item.DuctWidth.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.DuctHeight.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.DuctThickness.ToString("F0")</td>
+                                <td class="num">@item.DuctNetWeight.ToString("F2")</td>
+                                <td class="num">@item.DuctGrossWeight.ToString("F2")</td>
+                                <td>
+                                    <input type="hidden" form="costingForm" name="ExhaustDuctingList[@(j - 1)].DuctId" value="@item.DuctId" />
+                                    <input type="text" form="costingForm" name="ExhaustDuctingList[@(j - 1)].ItemCode" value="@item.ItemCode"
+                                           class="pb-input rm-inline additional-item-code" placeholder="Item Code" autocomplete="off" />
+                                </td>
+                                <td class="num">
+                                    <input type="number" form="costingForm" name="ExhaustDuctingList[@(j - 1)].Rate"
+                                           value="@(item.Rate?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                           class="pb-input rm-inline additional-rate duct-rate" min="0" step="0.01" />
+                                    <div class="rate-status" style="display:none;"></div>
+                                </td>
+                                <td class="num duct-amt">0</td>
+                            </tr>
+                        }
+
+                        int k = 0;
+                        foreach (var a in accList)
+                        {
+                            j++; k++;
+                            var aw = Convert.ToDouble(a.TotalWeight);
+                            <tr data-gross="@aw.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                <td>@j</td>
+                                <td>@a.Name</td>
+                                <td style="text-align:center;">Qty @a.Qty</td>
+                                <td class="num" style="text-align:center;">—</td>
+                                <td class="num" style="text-align:center;">—</td>
+                                <td class="num" style="text-align:center;">—</td>
+                                <td class="num">@aw.ToString("F2")</td>
+                                <td class="num">@aw.ToString("F2")</td>
+                                <td>
+                                    <input type="hidden" form="costingForm" name="DuctAccessoryList[@(k - 1)].AccessoryId" value="@a.AccessoryId" />
+                                    <input type="text" form="costingForm" name="DuctAccessoryList[@(k - 1)].ItemCode" value="@a.ItemCode"
+                                           class="pb-input rm-inline additional-item-code" placeholder="Item Code" autocomplete="off" />
+                                </td>
+                                <td class="num">
+                                    <input type="number" form="costingForm" name="DuctAccessoryList[@(k - 1)].Rate"
+                                           value="@(a.Rate?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                           class="pb-input rm-inline additional-rate duct-rate" min="0" step="0.01" />
+                                    <div class="rate-status" style="display:none;"></div>
+                                </td>
+                                <td class="num duct-amt">0</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+                @if (ductList.Any() || accList.Any())
+                {
+                    <tfoot>
+                        <tr>
+                            <td colspan="6" style="text-align:right;">Total Exhaust Weight</td>
+                            <td class="num" id="ductTotalWeight">@(((double)ductList.Sum(x => x.DuctNetWeight) + accWeight).ToString("F0"))</td>
+                            <td class="num" id="ductTotalGrossWeight">@ductGrossTotal.ToString("F0")</td>
+                            <td></td>
+                            <td></td>
+                            <td class="num" id="ductTotalAmount">0</td>
+                        </tr>
+                    </tfoot>
+                }
+                
+            </table>
+        </div>
     </div>
     <!-- ── SECTION 3: FRAME TABLE ─────────────────────────────── -->
     <div class="pb-card mb-3">
@@ -562,14 +677,14 @@
                                     @(string.IsNullOrEmpty(item.DisplayPanelPosition)
                                                                 ? item.PanelPosition
                                                                 : item.DisplayPanelPosition)
-                        </td>
-                        <td class="num" style="text-align:center;">@item.FrameWidth.ToString("F0")</td>
-                        <td class="num" style="text-align:center;">@item.FrameHeight.ToString("F0")</td>
-                        <td style ="text-align:center;">@item.Section</td>
-                        <td class="num">@item.PanelWeight.ToString("F2")</td>
-                        <td class="num">@((item.PanelWeight * 1.05).ToString("F2"))</td>
-                    </tr>
-                                        }
+                                </td>
+                                <td class="num" style="text-align:center;">@item.FrameWidth.ToString("F0")</td>
+                                <td class="num" style="text-align:center;">@item.FrameHeight.ToString("F0")</td>
+                                <td style="text-align:center;">@item.Section</td>
+                                <td class="num">@item.PanelWeight.ToString("F2")</td>
+                                <td class="num">@((item.PanelWeight * 1.05).ToString("F2"))</td>
+                            </tr>
+                        }
                     }
                 </tbody>
                 @if (frameList.Any())
@@ -814,57 +929,47 @@
             Cost Summary
         </div>
 
-        <!-- Summary cards -->
-        <div class="cost-summary-grid mb-4">
+        <!-- Row 1: weights -->
+        <div class="cost-summary-grid cols-5 mb-3">
             <div class="cost-summary-card">
                 <div class="cs-label">RM Weight of Panels (kg)</div>
-               @*  <div class="cs-value" id="dispRMWeightPanels">
-                    @Model.RMWeightOfPanels.ToString("F0")
-                </div> *@
-                <div class="cs-value" id="dispRMWeightPanels">
-                    @rmWeightPanelsCombined.ToString("F0")
-                </div>
+                <div class="cs-value" id="dispRMWeightPanels">@rmWeightPanelsCombined.ToString("F0")</div>
             </div>
             <div class="cost-summary-card">
-                <div class="cs-label">Total Cost of Panels (₹)</div>
-                <div class="cs-value" id="dispTotalCostPanels">
-                    @Model.TotalPriceofPanels.ToString("N0")
-                </div>
+                <div class="cs-label">Exhaust Ducting Weight (kg)</div>
+                <div class="cs-value" id="dispDuctWeight">@ductGrossTotal.ToString("F0")</div>
             </div>
             <div class="cost-summary-card">
                 <div class="cs-label">RM Weight of Frame (kg)</div>
-                <div class="cs-value" id="dispRMWeightFrame">
-                    @Model.TotalWeightOfFrame.ToString("F0")
-                </div>
+                <div class="cs-value" id="dispRMWeightFrame">@Model.TotalWeightOfFrame.ToString("F0")</div>
+            </div>
+            <div class="cost-summary-card">
+                <div class="cs-label">Additional RM Weight (kg)</div>
+                <div class="cs-value" id="dispAddRMWeight">@Model.AddRMWeight.ToString("F0")</div>
+            </div>
+        </div>
+
+        <!-- Row 2: costs -->
+        <div class="cost-summary-grid cols-5 mb-4">
+            <div class="cost-summary-card">
+                <div class="cs-label">Total Cost of Panels (₹)</div>
+                <div class="cs-value" id="dispTotalCostPanels">@Model.TotalPriceofPanels.ToString("N0")</div>
+            </div>
+            <div class="cost-summary-card">
+                <div class="cs-label">Total Cost of Exhaust Ducting (₹)</div>
+                <div class="cs-value" id="dispDuctCost">0</div>
             </div>
             <div class="cost-summary-card">
                 <div class="cs-label">Total Cost of Frame (₹)</div>
-                <div class="cs-value" id="dispTotalCostFrame">
-                    @Model.TotalPriceofFrame.ToString("N0")
-                </div>
-            </div>
-
-            <!-- after the existing 5 cards, before closing </div> of cost-summary-grid -->
-            <div class="cost-summary-card">
-                <div class="cs-label">Additional RM Weight (kg)</div>
-                <div class="cs-value" id="dispAddRMWeight">
-                    @Model.AddRMWeight.ToString("F0")
-                </div>
+                <div class="cs-value" id="dispTotalCostFrame">@Model.TotalPriceofFrame.ToString("N0")</div>
             </div>
             <div class="cost-summary-card">
                 <div class="cs-label">Additional RM Cost (₹)</div>
-                <div class="cs-value" id="dispAddRMCost">
-                    @Model.AddRMCost.ToString("N0")
-                </div>
+                <div class="cs-value" id="dispAddRMCost">@Model.AddRMCost.ToString("N0")</div>
             </div>
-
-
-
             <div class="cost-summary-card success">
                 <div class="cs-label">Total Cost of RM (₹)</div>
-                <div class="cs-value" id="dispTotalRM">
-                    @Model.TotalCostOfRawMaterials.ToString("N0")
-                </div>
+                <div class="cs-value" id="dispTotalRM">@Model.TotalCostOfRawMaterials.ToString("N0")</div>
             </div>
         </div>
 
@@ -917,7 +1022,7 @@
     <script src="~/js/costing.js" asp-append-version="true"></script>
     <script>
         // ── Auto-fetch rate when user types an Item Code (grid rows + Add BO modal) ──
-        $(document).on('blur', '.additional-item-code', function () {
+        $(document).on('blur', '.additional-item-code', function() {
             var $input = $(this);
             var itemCode = $input.val().trim();
             if (!itemCode) return;
@@ -939,7 +1044,7 @@
 
             $.getJSON('@Url.Action("GetItemRate", "Costing")',
                 { itemCode: itemCode },
-                function (res) {
+                function(res) {
                     if (res.success) {
                         $rateInput.val(res.rate.toFixed(2));
                         $input.removeClass('rate-fallback-warning');
@@ -952,7 +1057,7 @@
                     }
                     $rateInput.trigger('input');
                 }
-            ).fail(function () {
+            ).fail(function() {
                 $rateInput.val(isModal ? '' : lastKnownRate.toFixed(2));
                 $input.addClass('rate-fallback-warning');
                 $statusEl.text('⚠ API unreachable — using last saved rate').show();
@@ -962,7 +1067,7 @@
     </script>
 
     <script>
-        $(function () {
+        $(function() {
             initAutocomplete('@Url.Action("SearchEnquiryCode", "Costing")');
             initSearch('@Url.Action("SearchByEnquiryID", "Costing")');
             initSave();
@@ -970,10 +1075,10 @@
             initAlerts();
             initComponents();  // ← add this
         });
-            // ── Collapsible grid cards ──────────────────────────────
+        // ── Collapsible grid cards ──────────────────────────────
         (function initCollapsibleCards() {
-            $('.pb-card').has('table.cost-table').each(function () {
-                var $card  = $(this);
+            $('.pb-card').has('table.cost-table').each(function() {
+                var $card = $(this);
                 var $title = $card.children('.form-section-title').first();
                 if (!$title.length) return;
                 $card.addClass('collapsible');
@@ -983,7 +1088,7 @@
             });
 
             // ignore clicks on the "Add Raw Material" button etc. inside a title
-            $(document).on('click', '.pb-card.collapsible > .form-section-title', function (e) {
+            $(document).on('click', '.pb-card.collapsible > .form-section-title', function(e) {
                 if ($(e.target).closest('button, a').length) return;
                 $(this).closest('.pb-card').toggleClass('collapsed');
             });

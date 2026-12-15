@@ -527,3 +527,5 @@ function initBOComponents() {
     applySuctionFilterQty();
     refetchMissingRates();
 }
+
+

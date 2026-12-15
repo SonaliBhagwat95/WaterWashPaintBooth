@@ -156,6 +156,7 @@ namespace PaintBooth.Models
 
     public class ExhaustDuctingModel
     {
+        public int DuctId { get; set; }
         public string? BendType { get; set; }
         public string? BendDirection { get; set; }   // NEW — Up/Down/Left/Right for bends
         public int? DuctLength { get; set; }       
@@ -169,6 +170,7 @@ namespace PaintBooth.Models
         public double WallThickness { get; set; } = 250;      // client sheet shows 250 brick wall
         // item rate auto-fetch — added by Ajay
         public string ItemCode { get; set; }
-        public decimal Rate { get; set; }
+        public decimal? Rate { get; set; }
+        public decimal? Amount { get; set; }
     }
 }

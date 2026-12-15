@@ -563,3 +563,16 @@
     display: none !important;
 }
 
+.cost-summary-grid.cols-5 {
+    grid-template-columns: repeat(5, 1fr);
+}
+
+.cost-summary-grid .cs-label {
+    color: var(--accent, #E73C25);
+}
+
+@media (max-width: 992px) {
+    .cost-summary-grid.cols-5 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

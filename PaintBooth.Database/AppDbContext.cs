@@ -49,6 +49,7 @@ namespace PaintBooth.Database
         public DbSet<ControlPanelDetails> ControlPanelDetails { get; set; }
         public DbSet<DuctAccessoryDetails> DuctAccessoryDetails { get; set; }
         public DbSet<ProposalListItem> ProposalListItems { get; set; }
+        public DbSet<CostingSummary> CostingSummary { get; set; }
 
         // ── Primary keys ──────────────────────────────────────
 

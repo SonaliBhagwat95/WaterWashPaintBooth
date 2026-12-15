@@ -542,7 +542,7 @@ namespace PaintBooth.Controllers
                 if (model.WallDistance > 0)
                 {
                     double wallInnerX = model.D + model.D3 + model.WallDistance;
-                    double wallTop = Math.Max(model.DuctHeightFromFFL, ductTopZ) + 300;
+                    double wallTop = ClientGADrawing.WallTopZ(model.DuctHeightFromFFL, ductTopZ, ductCutZ, ductCutSize);
                     int pieces = model.NoOfBlowers <= 2 ? Math.Max(1, model.NoOfBlowers) : model.NoOfBlowers / 2;
 
                     var wall = panel.SiteWallDrawing(model, wallInnerX, 250, wallTop, ductCutZ, ductCutSize, pieces, margin: 500);

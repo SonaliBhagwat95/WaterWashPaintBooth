@@ -17,6 +17,10 @@ namespace PaintBooth.Database
         public decimal? DuctGrossWeight { get; set; }
         public double? WallDistance { get; set; }
         public double? DuctHeightFromFFL { get; set; }
+        public string? ItemCode { get; set; }
+        public decimal? Amount { get; set; }
+        public decimal? Rate { get; set; }
+
         [ForeignKey("EnquiryID")]
         public int EnquiryID { get; set; }
         public int? CreatedBy { get; set; }

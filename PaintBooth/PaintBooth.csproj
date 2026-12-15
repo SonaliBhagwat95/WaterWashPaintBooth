@@ -14,11 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="wwwroot\img\" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="devDept.Eyeshot.Control.Win" Version="2026.1.155" />
     <PackageReference Include="devDept.Eyeshot.x64" Version="2026.1.155" />
   </ItemGroup>

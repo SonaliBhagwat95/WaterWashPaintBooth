@@ -224,6 +224,41 @@ function updateDuctHiddenField() {
     $('#hiddenDuctingList').val(JSON.stringify(list));
 }
 
+// Warn when the duct list does not reach "Duct Height from FFL"
+// Start height = EC height + 300 + 900 (blower gap), same as the 3D model. Bend rise is ignored, so this is approximate.
+function updateFflCheck() {
+    var $w = $('#ductFFLWarn');
+    var ffl = parseFloat($('#txtDuctHeightFFL').val()) || 0;
+    var ec = parseFloat($('#txtExtractionChamberHeight').val()) || 0;
+    var $rows = $('#componentsTable tbody tr[data-duct]');
+    if (!ffl || !$rows.length) { $w.hide(); return; }
+
+    var rise = 0, down = false;
+    $rows.each(function () {
+        var type = $(this).find('.duct-type').text().trim();
+        if (type === 'Bend') {
+            var d = ($(this).data('dir') || '').toString().toLowerCase();
+            if (d === 'down') down = true;
+            else if (d === 'up') down = false;
+        } else if (($(this).data('orient') || '').toString().toLowerCase() === 'vertical') {
+            var len = parseInt($(this).data('len')) || 0;
+            rise += down ? -len : len;
+        }
+    });
+
+    var top = ec + 300 + 900 + rise;           // approx. duct top from FFL
+    var target = ffl + 3000;                 // shed height + 3 m above shed
+    var diff = target - top;
+    if (Math.abs(diff) > 500) {
+        $w.html('<i class="bi bi-exclamation-triangle"></i> Duct list reaches about ' +
+            Math.round(top) + ' mm. Duct top should be ' + Math.round(target) +
+            ' mm (FFL ' + Math.round(ffl) + ' + 3000 above shed). ' +
+            (diff > 0 ? 'Short by ' : 'Over by ') + Math.abs(Math.round(diff)) + ' mm.').show();
+    } else {
+        $w.hide();
+    }
+}
+
 // Recalculate every row from current width / height / thickness,
 // then refresh totals and the hidden JSON that gets saved
 function recalcAllDuctWeights() {
@@ -235,6 +270,7 @@ function recalcAllDuctWeights() {
     });
     updateDuctWeightTotal();
     updateDuctHiddenField();
+    updateFflCheck();
 }
 
 function updateDuctRowNumbers() {
@@ -952,7 +988,8 @@ $(function () {
         recalcAllDuctWeights();
         renderDuctThreeD();
     });
-
+    /* ── FFL HEIGHT CHECK ───────────────────────────────────── */
+    $('#txtDuctHeightFFL, #txtExtractionChamberHeight').on('input change', updateFflCheck);   // <-- add here
     /* ── DUCT THICKNESS VALIDATION ──────────────────────────── */
     $('#txtExhaustThickness').on('input blur', function () {
         var val = parseFloat($(this).val());

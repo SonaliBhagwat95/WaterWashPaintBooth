@@ -22,6 +22,9 @@ namespace PaintBooth.Database
         [Column(TypeName = "decimal(12,3)")]
         public decimal Weight { get; set; }
         public string? Material { get; set; }
+        public string? ItemCode { get; set; }
+        public decimal? Rate { get; set; }
+        public decimal? Amount { get; set; }
         public bool CostingStatus { get; set; } = true;
         public bool IsActive { get; set; } = true;
         public DateTime? CreatedDate { get; set; }

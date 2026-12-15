@@ -50,6 +50,7 @@ namespace PaintBooth.Repositories.Repositories
             // 1. Panel details
             model.DetailsList = GetAllByEnquiryID(enquiryCode);
             model.ExhaustDuctingList = GetAllExhaustDuctingDetails(enquiryCode);
+            model.DuctAccessoryList = GetDuctAccessoryWeights(enquiryCode);
             // 2. Metal baffles
             var baffleList = GetAllMetalBafflesDetails(enquiryCode);
             model.metalBaffles = baffleList;
@@ -143,7 +144,7 @@ namespace PaintBooth.Repositories.Repositories
             model.TotalPriceofFrame = Math.Round(model.TotalWeightOfFrame * (double)frameRate, 2);
             //model.TotalPriceofFrame = Math.Round(model.TotalWeightOfFrame * (double)structuralMRate, 2);
 
-            model.TotalCostOfRawMaterials = Math.Round(model.TotalPriceofPanels + model.TotalPriceofFrame, 2);
+            //model.TotalCostOfRawMaterials = Math.Round(model.TotalPriceofPanels + model.TotalPriceofFrame, 2);
 
             return model;
         }
@@ -357,16 +358,22 @@ namespace PaintBooth.Repositories.Repositories
                     where e.SalesNO    == enquiryCode
                        && pb.IsActive == true
                        && d.IsActive  == true
+
                     select new ExhaustDuctingModel
                     {
-                        BendType      = d.BendType,
-                        DuctHeight    = d.DuctHeight,
-                        DuctWidth     = d.DuctWidth,
+                        DuctId = d.DuctId,
+                        BendType = d.BendType,
+                        BendDirection = d.BendDirection,
+                        DuctHeight = d.DuctHeight,
+                        DuctWidth = d.DuctWidth,
                         DuctThickness = d.DuctThickness,
-                        DuctLength    = d.DuctLength,
-                        DuctNetWeight    = (decimal)d.DuctNetWeight,
-                        DuctGrossWeight  = (decimal)d.DuctGrossWeight
-                    }).ToList();
+                        DuctLength = d.DuctLength,
+                        DuctNetWeight = (decimal)d.DuctNetWeight,
+                        DuctGrossWeight = (decimal)d.DuctGrossWeight,
+                        ItemCode = d.ItemCode,
+                        Rate = d.Rate,
+                        Amount = d.Amount
+                    }).OrderBy(x => x.DuctId).ToList();
         }
 
         // ─────────────────────────────────────────────────────────
@@ -745,13 +752,13 @@ namespace PaintBooth.Repositories.Repositories
         {
             return _db.BlowerDetails.Where(x => x.EnquiryID == enquiryId).FirstOrDefault();            
         }
-        public bool IsSamplingPlatformProvided(int enquiryId)
-        {
-            return _db.CostingAdditionalRM
-                .Any(x => x.EnquiryId == enquiryId
-                       && x.Description == "Sampling Inspection Platform" && x.Amount > 0);
+        //public bool IsSamplingPlatformProvided(int enquiryId)
+        //{
+        //    return _db.CostingAdditionalRM
+        //        .Any(x => x.EnquiryId == enquiryId
+        //               && x.Description == "Sampling Inspection Platform" && x.Amount > 0);
 
-        }
+        //}
 
         public EnquirySalesEnDetails GetSalesDetails(int salesID)
         {
@@ -956,7 +963,10 @@ namespace PaintBooth.Repositories.Repositories
                       .OrderByDescending(x => x.CreatedDate)
                       .FirstOrDefault();
         }
-
+        public CostingSummary? GetCostOfItems(string enquiryCode)
+        {
+            return _db.CostingSummary.Where(x => x.EnquiryCode == enquiryCode).FirstOrDefault();
+        }
         public int GetEnquiryIdByCode(string enquiryCode)
         {
             return _db.EnquiryMasters
@@ -991,25 +1001,32 @@ namespace PaintBooth.Repositories.Repositories
             _db.SaveChanges();
         }
 
+        //public decimal GetExhaustDuctPrice(string salesNo, int enquiryId)
+        //{
+        //    // 1. Paintbooth rate (active only)
+        //    decimal paintboothRate = _db.PanelSettings
+        //        .Where(x => x.SalesNo == salesNo
+        //                 && x.IsActive == true
+        //                 && x.SettingType == "Paintbooth")
+        //        .Select(x => x.Rate ?? 0)
+        //        .FirstOrDefault();
+
+        //    // 2. Total duct net weight (active only)
+        //    decimal totalDuctNetWeight = _db.ExhaustDuctings
+        //        .Where(d => d.EnquiryID == enquiryId && d.IsActive == true)
+        //        .Sum(d => d.DuctNetWeight ?? 0);
+
+        //    // 3. Price
+        //    return Math.Round(paintboothRate * totalDuctNetWeight, 2);
+        //}
         public decimal GetExhaustDuctPrice(string salesNo, int enquiryId)
         {
-            // 1. Paintbooth rate (active only)
-            decimal paintboothRate = _db.PanelSettings
-                .Where(x => x.SalesNo == salesNo
-                         && x.IsActive == true
-                         && x.SettingType == "Paintbooth")
-                .Select(x => x.Rate ?? 0)
-                .FirstOrDefault();
-
-            // 2. Total duct net weight (active only)
-            decimal totalDuctNetWeight = _db.ExhaustDuctings
-                .Where(d => d.EnquiryID == enquiryId && d.IsActive == true)
-                .Sum(d => d.DuctNetWeight ?? 0);
-
-            // 3. Price
-            return Math.Round(paintboothRate * totalDuctNetWeight, 2);
+            return _db.CostingSummary
+                      .AsNoTracking()
+                      .Where(x => x.EnquiryCode == salesNo && x.EnquiryID == enquiryId)
+                      .Select(x => x.ExhaustCost)
+                      .FirstOrDefault();
         }
-
         #region Materials
 
         // ── Get materials for BO (MOCId > 6) ─────────────────────────
@@ -1256,14 +1273,38 @@ namespace PaintBooth.Repositories.Repositories
                 .AsEnumerable()                                   // dictionary lookup runs in memory
                 .Select(x => new DuctAccessoryWeightDto
                 {
+                    AccessoryId = x.AccessoryID,
                     Name = DuctAccessoryNames.RmRow.TryGetValue(x.AccessoryType, out var d) ? d : x.AccessoryType,
                     Qty = x.Quantity,
                     UnitWeight = x.Quantity > 0 ? Math.Round(x.Weight / x.Quantity, 3) : x.Weight,
-                    TotalWeight = x.Weight
-                })
-                .ToList();
+                    TotalWeight = x.Weight,
+                    ItemCode = x.ItemCode,
+                    Rate = x.Rate,
+                    Amount = x.Amount
+                }).ToList();
         }
-
+        public void SaveDuctAccessoryCosts(string salesNo, List<DuctAccessoryWeightDto> rows)
+        {
+            if (rows == null || rows.Count == 0) return;
+            var ids = rows.Select(r => r.AccessoryId).ToList();
+            var dbRows = _db.DuctAccessoryDetails
+                            .Where(x => x.SalesNo == salesNo && x.IsActive && ids.Contains(x.AccessoryID))
+                            .ToList();
+            foreach (var d in dbRows)
+            {
+                var src = rows.First(r => r.AccessoryId == d.AccessoryID);
+                d.ItemCode = string.IsNullOrWhiteSpace(src.ItemCode) ? null : src.ItemCode.Trim();
+                d.Rate = src.Rate;
+                d.Amount = src.Rate.HasValue ? Math.Round(src.Rate.Value * (decimal)d.Weight, 2) : null;
+            }
+            _db.SaveChanges();
+        }
+        public bool IsSamplingPlatformProvided(int enquiryId)
+        {
+            return _db.DuctAccessoryDetails
+                .Any(x => x.EnquiryID == enquiryId && x.IsActive
+                       && x.AccessoryType == "Sampling_Platform" && x.Amount > 0);
+        }
         /// Only the EXTRA rows added by the user — the default rows come from ProposalLists in code
         public List<ProposalListItem> GetProposalList(int enquiryId, string listType)
         {
@@ -1352,6 +1393,48 @@ namespace PaintBooth.Repositories.Repositories
             row.ModifiedDate = DateTime.Now;
             _db.SaveChanges();
             return true;
+        }
+
+
+        public void SaveCostingSummary(CostingSummary s, int userId)
+        {
+            var now = DateTime.Now;
+            var row = _db.CostingSummary.FirstOrDefault(x => x.EnquiryID == s.EnquiryID);
+            if (row == null)
+            {
+                s.CreatedBy = userId; s.CreatedDate = now; s.IsActive = true;
+                _db.CostingSummary.Add(s);
+            }
+            else
+            {
+                s.CostingSummaryId = row.CostingSummaryId;
+                s.CreatedBy = row.CreatedBy; s.CreatedDate = row.CreatedDate;
+                s.ModifiedBy = userId; s.ModifiedDate = now; s.IsActive = true;
+                _db.Entry(row).CurrentValues.SetValues(s);
+            }
+            _db.SaveChanges();
+        }
+
+        public void SaveExhaustDuctingCosts(int enquiryId, List<ExhaustDuctingModel> rows, int userId)
+        {
+            if (rows == null || rows.Count == 0) return;
+            var ids = rows.Select(r => r.DuctId).ToList();
+            var dbRows = _db.ExhaustDuctings
+                            .Where(x => x.EnquiryID == enquiryId && x.IsActive && ids.Contains(x.DuctId))
+                            .ToList();
+            var now = DateTime.Now;
+            foreach (var d in dbRows)
+            {
+                var src = rows.First(r => r.DuctId == d.DuctId);
+                d.ItemCode = string.IsNullOrWhiteSpace(src.ItemCode) ? null : src.ItemCode.Trim();
+                d.Rate = src.Rate;
+                d.Amount = src.Rate.HasValue
+                    ? Math.Round(src.Rate.Value * (d.DuctGrossWeight ?? 0), 2)
+                    : null;
+                d.ModifiedBy = userId;
+                d.ModifiedDate = now;
+            }
+            _db.SaveChanges();
         }
     }
 }

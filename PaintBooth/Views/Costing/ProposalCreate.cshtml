@@ -463,40 +463,8 @@
                         <td>Extraction Chamber</td>
                         <td>@Model.MaterialList?.ECMaterials @Model.MaterialList?.ECSheetThickness mm Thk sheets with MS Supporting Structure</td>
                     </tr>
+                    
                     @* <tr>
-                        <td style="text-align:center;">@(++sr)</td>
-                        <td>Exhaust Ducting</td>
-                        <td>
-                            Ducting details should be as per our standards.<br />
-                            @if (Model.ExhaustDuctingSummary != null && Model.ExhaustDuctingSummary.HasData)
-                            {
-                                var s = Model.ExhaustDuctingSummary;
-                                string Nos(int n) => n == 1 ? "1 no." : n + " nos.";
-
-                                <text>@s.Thickness.ToString("0.0") mm Thick Unpainted MOC- G.I.</text><br />
-                                @if (s.VerticalDuctCount > 0)
-                                {
-                                    <text>Rectangular vertical straight duct – @Nos(s.VerticalDuctCount)</text><br />
-                                }
-                                @if (s.HorizontalDuctCount > 0)
-                                {
-                                    <text>Rectangular horizontal straight duct – @Nos(s.HorizontalDuctCount)</text><br />
-                                }
-                                @if (s.TotalBendCount > 0)
-                                {
-                                    <text>90 deg. rectangular bend – @Nos(s.TotalBendCount)</text><br />
-                                }
-                                <text>Total duct run length @s.TotalLengthM mtr.</text><br />
-                            }
-                            else
-                            {
-                                <text>Unpainted MOC- G.I. exhaust ducting.</text><br />
-                            }
-                            Extra Ducts will be charged extra.
-                            Necessary duct supporting will be done by angle support from civil building wall.
-                        </td>
-                    </tr> *@
-                    <tr>
                         <td style="text-align:center;">@(++sr)</td>
                         <td>Exhaust Ducting</td>
                         <td>
@@ -534,6 +502,56 @@
                                 }
                                 <div class="duct-zero" id="bend135Row">
                                     135-degree bend - <span id="bend135" class="duct-edit" contenteditable="true">0</span> Nos. X @setText
+                                </div>
+                            }
+                            else
+                            {
+                                <div>Unpainted MOC- G.I. exhaust ducting.</div>
+                            }
+                            <div><strong>Note:</strong> - Additional Ducting required as per site conditions needs to be ordered separately with Additional Charges.</div>
+                        </td>
+                    </tr> *@
+
+                    <tr>
+                        <td style="text-align:center;">@(++sr)</td>
+                        <td>Exhaust Ducting</td>
+                        <td>
+                            @if (Model.ExhaustDuctingSummary != null && Model.ExhaustDuctingSummary.HasData)
+                            {
+                                var s = Model.ExhaustDuctingSummary;
+                                int sets = Math.Max(1, Model.ProposalDetails?.NoOfBlowers ?? 1);
+
+                                double shedHeight = s.DuctHeightFromFFLMm / 1000.0;   // mm -> m, as entered on design page
+                                double aboveShed = 3;                                // fixed 3 m, editable in the proposal
+                                double totalHeight = shedHeight + aboveShed;
+
+                                int bend135 = sets;                                    // 1 blower = 1 bend, 2 blowers = 2 bends
+
+                                string Nos(int n) => n == 1 ? "1 no." : n + " Nos.";
+                                string setText = sets == 1 ? "1 Set" : sets + " Sets";
+
+                                <div>Unpainted, GI @s.Thickness.ToString("0.0") mm thick Exhaust ducting provided considering length <span id="ductLength">@shedHeight.ToString("0.##")</span> Mtrs.</div>
+                                <div>
+                                    <span id="shedHeight" class="duct-edit" contenteditable="true">@shedHeight.ToString("0.##")</span> Mtr. Shed height and
+                                    <span id="aboveShed" class="duct-edit" contenteditable="true">@aboveShed.ToString("0.##")</span> Mtr. above shed and
+                                    necessary duct supporting will be done by from Wall.
+                                </div>
+                                <div>Total Duct height from FFL <span id="totalDuctHeight">@totalHeight.ToString("0.##")</span> m.</div>
+
+                                if (s.VerticalDuctCount > 0)
+                                {
+                                    <div>Vertical Straight Duct - @Nos(s.VerticalDuctCount) X @setText</div>
+                                }
+                                if (s.HorizontalDuctCount > 0)
+                                {
+                                    <div>Horizontal Straight Duct - @Nos(s.HorizontalDuctCount) X @setText</div>
+                                }
+                                if (s.TotalBendCount > 0)
+                                {
+                                    <div>90-degree bend - @Nos(s.TotalBendCount) X @setText</div>
+                                }
+                                <div id="bend135Row">
+                                    135-degree bend - <span id="bend135" class="duct-edit" contenteditable="true">@bend135</span> Nos. X @setText
                                 </div>
                             }
                             else
@@ -1732,7 +1750,7 @@
             initEditableLists('@Url.Content("~/Costing/")');
             initPriceCalc();
             initAlerts();
-
+             initDuctEdit(); 
             // ── Rotating Table show/hide ──
             $(document).on("change", "input[name='RotatingTable']", function () {
                 $(".rotating-table-desc").toggle($(this).val() === "Yes");

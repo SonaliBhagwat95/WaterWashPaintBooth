@@ -595,6 +595,7 @@ namespace PaintBooth.Repositories
 
             void Fill(ExhaustDuctings r, ExhaustDuctingModel x)
             {
+                if (r.DuctGrossWeight != x.DuctGrossWeight) r.Amount = null;   // weight changed → costing must be redone
                 r.BendType = x.BendType;
                 r.BendDirection = x.BendDirection;
                 r.DuctLength = x.DuctLength;
@@ -637,6 +638,26 @@ namespace PaintBooth.Repositories
             if (existing.Count > list.Count)
                 _db.ExhaustDuctings.RemoveRange(existing.Skip(list.Count));
 
+            _db.SaveChanges();
+        }
+
+        public void SaveExhaustDuctingCosts(int enquiryId, List<ExhaustDuctingModel> rows, int userId)
+        {
+            if (rows == null || rows.Count == 0) return;
+            var ids = rows.Select(r => r.DuctId).ToList();
+            var dbRows = _db.ExhaustDuctings
+                            .Where(x => x.EnquiryID == enquiryId && x.IsActive && ids.Contains(x.DuctId))
+                            .ToList();
+            var now = DateTime.Now;
+            foreach (var d in dbRows)
+            {
+                var src = rows.First(r => r.DuctId == d.DuctId);
+                d.ItemCode = string.IsNullOrWhiteSpace(src.ItemCode) ? null : src.ItemCode.Trim();
+                d.Rate = src.Rate;
+                d.Amount = src.Rate > 0 ? Math.Round((decimal)(src.Rate * d.DuctGrossWeight), 2) : null;
+                d.ModifiedBy = userId;
+                d.ModifiedDate = now;
+            }
             _db.SaveChanges();
         }
         public List<ExhaustDuctings> GetExhaustDuctingByEnquiry(int enquiryId)

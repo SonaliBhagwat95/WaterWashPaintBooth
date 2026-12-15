@@ -1040,3 +1040,16 @@ thead {
 .pdf-export tr.pl-excluded {
     display: none !important;
 }
+.duct-edit {
+    display: inline-block;
+    min-width: 32px;
+    padding: 0 4px;
+    text-align: center;
+    border: 1px dashed #E73C25;
+}
+
+.pdf-export .duct-edit {
+    border: none;
+    padding: 0;
+    min-width: 0;
+}
