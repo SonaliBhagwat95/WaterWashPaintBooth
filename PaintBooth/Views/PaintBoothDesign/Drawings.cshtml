@@ -1,0 +1,86 @@
+﻿@model string
+@{
+    ViewData["Title"] = "Drawings";
+    ViewBag.ActivePage = "PaintboothDesign";
+
+    var salesNo = Model;
+    var dxf = Url.Action("Dxf", "PaintBoothDesign", new { salesNo });
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/paintbooth.css" asp-append-version="true" />
+    <style>
+        /* page fills exactly the screen: topbar + .main-wrap padding (26px x 2) are subtracted */
+        .ff-page { display:flex; flex-direction:column; gap:10px; height:calc(100vh - var(--topbar-h) - 52px); }
+        .ff-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+        .ff-actions { display:flex; gap:8px; align-items:center; }
+
+        .ff-dims { display:flex; flex-wrap:wrap; gap:8px; }
+        .ff-dim { flex:1; min-width:120px; background:var(--bg-card); border:1px solid var(--border); border-radius:10px; padding:6px 12px; }
+        .ff-dim span { display:block; font-size:10px; text-transform:uppercase; color:var(--text-muted); }
+        .ff-dim strong { font-size:15px; color:var(--text-primary); }
+
+        .ff-banner { display:none; border-radius:8px; padding:7px 14px; font-size:13px; color:var(--text-primary); }
+        .ff-ok  { background:rgba(31,200,160,.12); border:1px solid rgba(31,200,160,.35); }
+        .ff-err { background:rgba(226,75,74,.10);  border:1px solid rgba(226,75,74,.35); }
+
+        .ff-viewer { flex:1; min-height:360px; display:flex; flex-direction:column; background:var(--bg-card); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+        .ff-tabs { display:flex; gap:4px; padding:8px 10px 0; border-bottom:1px solid var(--border); }
+        .ff-tab { background:none; border:0; border-bottom:3px solid transparent; padding:7px 18px; font-size:13px; font-weight:600; color:var(--text-muted); cursor:pointer; }
+        .ff-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+        .ff-body { flex:1; position:relative; }
+        /* visibility (not display:none) keeps the size of the hidden viewer */
+        .ff-body iframe { position:absolute; inset:0; width:100%; height:100%; border:0; visibility:hidden; }
+        .ff-body iframe.active { visibility:visible; }
+
+        @@media (max-width:576px) { .ff-page { height:auto; } .ff-viewer { height:70vh; flex:none; } }
+    </style>
+}
+
+<div class="ff-page">
+
+    <div class="ff-head">
+        <div>
+            <div class="page-header-title">Drawings</div>
+            <div class="page-header-sub">@Model (from the last time this design was saved)</div>
+        </div>
+        <div class="ff-actions">
+            <a asp-controller="PaintBoothDesign" asp-action="Edit" asp-route-salesNo="@Model" class="btn-pb-secondary">
+                <i class="bi bi-pencil"></i> Edit Design
+            </a>
+            <a asp-controller="PaintBoothDesign" asp-action="Index" class="btn-pb-secondary">
+                <i class="bi bi-arrow-left"></i> Back to List
+            </a>
+        </div>
+    </div>
+
+    <div class="ff-viewer">
+        <div class="ff-tabs">
+            <button type="button" class="ff-tab active" data-target="#view3d"><i class="bi bi-box"></i> 3D Model</button>
+            <button type="button" class="ff-tab" data-target="#view2d"><i class="bi bi-rulers"></i> 2D Drawing</button>
+        </div>
+        <div class="ff-body">
+            <iframe id="view3d" class="active" title="3D model"
+                    src="@Url.Action("Model3D", "PaintBoothDesign", new { salesNo })"></iframe>
+            @* 2D is loaded only when its tab is first opened *@
+            <iframe id="view2d" title="2D drawing"
+                    data-src="@Url.Content("~/Viewers/dxf-view.html")?part=GA&bg=dark&sheets=1&scale=@ViewBag.Scale&src=@Uri.EscapeDataString(dxf)"></iframe>
+        </div>
+    </div>
+</div>
+
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('.ff-tab').on('click', function () {
+                var $frame = $($(this).data('target'));
+                $('.ff-tab').removeClass('active');
+                $(this).addClass('active');
+                $('.ff-body iframe').removeClass('active');
+                $frame.addClass('active');
+                if (!$frame.attr('src')) $frame.attr('src', $frame.data('src'));
+            });
+        });
+    </script>
+}

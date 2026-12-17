@@ -99,6 +99,11 @@
                             </td>
                             <td>
                                 <div style="display:flex;justify-content:flex-end;gap:6px;">
+                                    <a asp-controller="PaintBoothDesign" asp-action="Drawings"
+                                       asp-route-salesNo="@item.SalesNO"
+                                       class="setting-btn-edit" title="View 3D / 2D">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
                                     <a asp-controller="PaintBoothDesign"
                                        asp-action="Edit"
                                        asp-route-salesNo="@item.SalesNO"

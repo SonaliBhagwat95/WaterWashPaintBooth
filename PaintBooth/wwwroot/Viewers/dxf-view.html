@@ -1,0 +1,1990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BagFilter 2D drawing</title>
+<style>
+    html, body { margin: 0; height: 100%; background: #fff; overflow: hidden;
+                 font-family: Arial, Helvetica, sans-serif; }
+    #host { position: relative; width: 100%; height: 100%; }   /* explicit size: the viewer sets its own position on this element */
+    #host canvas { display: block; }
+    #ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+    #msg { position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center;
+           padding: 24px; text-align: center; color: #555; font-size: 13px; pointer-events: none;
+           background: #fff; }   /* white: it must hide the previous sheet while another one loads or is missing */
+
+    .bar { position: absolute; z-index: 3; display: none; gap: 6px; align-items: center; flex-wrap: wrap; }
+    #tools  { top: 8px; right: 8px; }
+    #sheets { left: 8px; bottom: 8px; }
+    #mtools { top: 8px; left: 8px; max-width: calc(100% - 150px); }
+    .bar button { padding: 4px 10px; border: 1px solid #aaa; border-radius: 5px; background: #fff;
+                  color: #222; font-size: 13px; cursor: pointer; }
+    .bar button:hover { background: #eee; }
+    .bar button.on { background: #e11d48; border-color: #e11d48; color: #fff; }
+    #sheets button.on { background: #2563eb; border-color: #2563eb; }
+    #stamp { font-size: 11px; color: #777; background: rgba(255,255,255,.8); padding: 2px 6px; border-radius: 4px; }
+    #mhint { font-size: 12px; color: #444; background: rgba(255,255,255,.88); padding: 2px 8px; border-radius: 4px; }
+
+    #readout { position: absolute; left: 8px; bottom: 46px; z-index: 3; display: none; max-width: calc(100% - 16px);
+               background: rgba(255,255,255,.94); border: 1px solid #bbb; border-radius: 6px; padding: 6px 10px;
+               font-size: 12px; line-height: 1.5; color: #111; user-select: text; }
+    #readout div:first-child { font-weight: bold; }
+    #readout div:not(:first-child) { color: #555; }
+
+    /* ---- dropdown menus (Measure, Layers) ---- */
+    .dd { position: relative; }
+    .bar button.flag { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .ddmenu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 6; min-width: 250px; display: none;
+              background: #fff; border: 1px solid #bbb; border-radius: 6px; padding: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+    .ddmenu.open { display: block; }
+    .ddmenu button.item { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; background: transparent;
+                          padding: 6px 10px; font-size: 13px; color: #222; cursor: pointer; }
+    .ddmenu button.item:hover { background: #f0f0f0; }
+    .ddmenu button.item.on { background: #fde8ec; color: #e11d48; font-weight: bold; }
+    .ddmenu button.item .sub { display: block; font-size: 11px; font-weight: normal; color: #777; }
+    .ddmenu hr { border: 0; border-top: 1px solid #e3e3e3; margin: 4px 0; }
+    .lhead { display: flex; justify-content: space-between; padding: 4px 8px 6px; font-size: 12px; color: #555; }
+    .lhead a { color: #2563eb; cursor: pointer; text-decoration: underline; }
+    .llist { max-height: 260px; overflow-y: auto; }
+    .lrow { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 13px; color: #222; cursor: pointer; border-radius: 4px; }
+    .lrow:hover { background: #f5f5f5; }
+    .lrow .sw { width: 12px; height: 12px; flex: none; border: 1px solid #888; border-radius: 2px; }
+    .lrow .ln { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lrow .lc { color: #888; font-size: 11px; }
+    .lnone { padding: 8px 10px; font-size: 12px; color: #777; }
+
+    /* ---- text tools: editor box + notice ---- */
+    #textBtn.on { background: #7c3aed; border-color: #7c3aed; }
+    .ddmenu .note { padding: 6px 10px 4px; font-size: 11px; color: #7c3aed; line-height: 1.4; }
+    #ted { position: absolute; z-index: 8; display: none; width: 250px; padding: 8px; background: #fff;
+           border: 1px solid #7c3aed; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.25); font-size: 13px; }
+    #ted .pt { font-weight: bold; color: #7c3aed; margin-bottom: 6px; }
+    #ted input[type=text] { width: 100%; box-sizing: border-box; padding: 5px 6px; font-size: 13px; border: 1px solid #aaa; border-radius: 4px; }
+    #ted .prow { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+    #ted .prow label { color: #555; font-size: 12px; }
+    #ted .prow input[type=number] { width: 70px; padding: 3px 4px; border: 1px solid #aaa; border-radius: 4px; }
+    #ted button { padding: 4px 12px; border: 1px solid #aaa; border-radius: 5px; background: #fff; cursor: pointer; font-size: 13px; }
+    #ted button#tedOk { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+    #toast { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); z-index: 9; display: none; max-width: 80%;
+             padding: 7px 12px; background: #333; color: #fff; border-radius: 6px; font-size: 12px; text-align: center; }
+
+    /* bottom-left stack: measurement result, then the hint, then (below, at bottom: 8px) the sheet buttons */
+    #bl { position: absolute; left: 8px; bottom: 46px; z-index: 3; display: flex; flex-direction: column; align-items: flex-start;
+          max-width: calc(100% - 16px); pointer-events: none; }
+    #bl > * { pointer-events: auto; }
+    #bl #readout { position: static; max-width: 100%; margin-bottom: 6px; }
+    #hintrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    #movNext { padding: 4px 10px; border: 1px solid #0e7490; border-radius: 5px; background: #0e7490; color: #fff; font-size: 13px; cursor: pointer; }
+    /* ---- CAD tools (Draw / Modify) ---- */
+    #drawBtn.on, #modBtn.on { background: #0e7490; border-color: #0e7490; }
+    .ddmenu .note.cad { color: #0e7490; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<canvas id="ov"></canvas>
+<div id="msg"></div>
+
+<div id="tools" class="bar"><span id="stamp"></span><button id="dl" type="button" title="Download this sheet as a DXF file, including your text changes">&#11015; DXF</button><button id="fit" type="button">Fit</button></div>
+
+<div id="sheets" class="bar">
+    <button type="button" data-sheet="1" title="Sheet 1: assembly with BOM">1 &middot; Assembly</button>
+    <button type="button" data-sheet="2" title="Sheet 2: part details">2 &middot; Parts</button>
+    <button type="button" data-sheet="3" title="Sheet 3: development (split casing only)">3 &middot; Development</button>
+</div>
+
+<div id="mtools" class="bar">
+    <div class="dd" id="ddMeasure">
+        <button type="button" id="measureBtn">Measure &#9662;</button>
+        <div class="ddmenu">
+            <button type="button" class="item" data-mode="dist">Distance<span class="sub">between two points (snaps to ends, midpoints, centres)</span></button>
+            <button type="button" class="item" data-mode="circ">Diameter / Radius<span class="sub">of a circle or an arc</span></button>
+            <button type="button" class="item" data-mode="ang">Angle<span class="sub">between two lines</span></button>
+            <hr>
+            <button type="button" class="item" id="mclear">Clear measurements</button>
+        </div>
+    </div>
+    <div class="dd" id="ddText">
+        <button type="button" id="textBtn">Text &#9662;</button>
+        <div class="ddmenu">
+            <button type="button" class="item" data-mode="tadd">Add text<span class="sub">click a point, then type the text</span></button>
+            <button type="button" class="item" data-mode="tedit">Edit text<span class="sub">click an existing text or one you added</span></button>
+            <button type="button" class="item" data-mode="tdel">Delete text<span class="sub">added text is removed, existing text is blanked</span></button>
+            <hr>
+            <button type="button" class="item" id="tclear">Reset all my text changes</button>
+            <div class="note">Your text is shown in purple here. Use the &#11015; DXF button (top right) to download the sheet with these changes. They are kept in this browser, not on the server.</div>
+        </div>
+    </div>
+    <div class="dd" id="ddDraw">
+        <button type="button" id="drawBtn">Draw &#9662;</button>
+        <div class="ddmenu">
+            <button type="button" class="item" data-mode="cline">Line<span class="sub">click the start and the end point (snaps). Shift = horizontal / vertical</span></button>
+            <button type="button" class="item" data-mode="ccirc">Circle<span class="sub">click the centre, then a point on the circle</span></button>
+            <div class="note cad">Changes are shown on the drawing and included in the downloaded DXF. They are kept in this browser, not on the server.</div>
+        </div>
+    </div>
+    <div class="dd" id="ddModify">
+        <button type="button" id="modBtn">Modify &#9662;</button>
+        <div class="ddmenu">
+            <button type="button" class="item" data-mode="cmove">Move<span class="sub">select objects (click, or Shift+drag a box), press Enter, then pick the base point and the new place</span></button>
+            <button type="button" class="item" data-mode="ctrim">Trim<span class="sub">click the part of a line to remove, up to the lines or circles that cross it</span></button>
+            <button type="button" class="item" data-mode="cext">Extend<span class="sub">click near the end of a line: it grows to the next line or circle</span></button>
+            <button type="button" class="item" data-mode="cerase">Erase<span class="sub">click a line, circle or arc (a polyline is erased as one object)</span></button>
+            <button type="button" class="item" data-mode="cexp">Explode<span class="sub">split a polyline into single lines, then trim or erase one side</span></button>
+            <hr>
+            <button type="button" class="item" id="cundo">Undo last change</button>
+            <button type="button" class="item" id="creset">Reset all drawing changes</button>
+        </div>
+    </div>
+    <div class="dd" id="ddLayers">
+        <button type="button" id="layersBtn">Layers &#9662;</button>
+        <div class="ddmenu" id="layersMenu"></div>
+    </div>
+</div>
+<div id="bl">
+    <div id="readout"></div>
+    <div id="hintrow"><span id="mhint"></span><button type="button" id="movNext" style="display:none">Continue &#9656; (Enter)</button></div>
+</div>
+
+<div id="ted">
+    <div class="pt" id="tedTitle">Add text</div>
+    <input type="text" id="tedText" maxlength="200" placeholder="Type the text" autocomplete="off">
+    <div class="prow" id="tedHeightRow"><label for="tedHeight">Height</label><input type="number" id="tedHeight" step="any" min="0.1"><span style="color:#888;font-size:12px">drawing units</span></div>
+    <div class="prow"><button type="button" id="tedOk">OK</button><button type="button" id="tedCancel">Cancel</button></div>
+</div>
+<div id="toast"></div>
+
+<!-- self-hosted bundle of dxf-viewer + three.js (no CDN). Exposes window.DxfViewerLib -->
+<script src="../lib/dxf-viewer/dxf-viewer.bundle.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    var params = new URLSearchParams(location.search);
+    var src = params.get('src') || '/HopperDrawing/Dxf';
+    // only same-site paths ("/something"), never another host
+    if (src.charAt(0) !== '/' || src.charAt(1) === '/') src = '/HopperDrawing/Dxf';
+
+    // Which part this drawing belongs to and how many sheets it has (the page used to assume the impeller, 2 sheets).
+    // Both are optional (data-part / data-sheets on the .vw-pane): without them the Impeller and the Casing work exactly as before.
+    var PART = (params.get('part') || 'Hopper').replace(/[^A-Za-z0-9_-]/g, '') || 'Hopper';   // download name + saved state
+    //var SHEET_COUNT = Math.max(1, Math.min(2, Number(params.get('sheets')) || 2));              // 1 = no sheet buttons (e.g. the Hub)
+    var SHEET_COUNT = Math.max(1, Math.min(3, Number(params.get('sheets')) || 2));
+
+    // Optional sheet names: &labels=General%20Arrangement|Test%20Set-up  (default: Assembly | Parts, as for the impeller)
+    var LABELS = (params.get('labels') || '').split('|').map(function (s) { return s.trim().slice(0, 40); });
+
+    // Measured lengths = drawing units x SCALE. Keep 1 when the views are drawn at real size on the (bigger) sheet.
+    var UNIT  = params.get('unit') || 'mm';
+    var SCALE = parseFloat(params.get('scale')) || 1;
+
+    var FONT = new URL('../lib/dxf-viewer/LiberationSans-Regular.ttf', location.href).href;
+
+    var $msg = document.getElementById('msg');
+    var $tools = document.getElementById('tools');
+    var $mtools = document.getElementById('mtools');
+    var $hint = document.getElementById('mhint');
+    var $readout = document.getElementById('readout');
+    var $sheets = document.getElementById('sheets');
+    var $measureBtn = document.getElementById('measureBtn');
+    var $layersBtn = document.getElementById('layersBtn');
+    var $layersMenu = document.getElementById('layersMenu');
+    var $textBtn = document.getElementById('textBtn');
+    var $drawBtn = document.getElementById('drawBtn');
+    var $modBtn = document.getElementById('modBtn');
+    var $movNext = document.getElementById('movNext');
+    var $ted = document.getElementById('ted');
+    var $tedText = document.getElementById('tedText');
+    var $tedHeight = document.getElementById('tedHeight');
+    var $toast = document.getElementById('toast');
+    var $dl = document.getElementById('dl');
+    var dxfText = '';                  // the DXF of the sheet that is open, as text (the download is built from it)
+    var viewer = null;
+
+    // var SHEET_NAMES = { 1: 'Assembly', 2: 'Parts' };
+    //var SHEET_NAMES = { 1: LABELS[0] || 'Assembly', 2: LABELS[1] || 'Parts' };
+    var SHEET_NAMES = { 1: LABELS[0] || 'Assembly', 2: LABELS[1] || 'Parts', 3: LABELS[2] || 'Development' };
+    function showMsg(t) { $msg.textContent = t; $msg.style.display = 'flex'; $tools.style.display = 'none'; $mtools.style.display = 'none'; $readout.style.display = 'none'; $hint.style.display = 'none'; $movNext.style.display = 'none'; }
+    function hideMsg()  { $msg.style.display = 'none'; }
+
+    function fit() {
+        if (!viewer) return;
+        var b = viewer.GetBounds(), o = viewer.GetOrigin();
+        if (!b) return;
+        viewer.FitView(b.minX - o.x, b.maxX - o.x, b.minY - o.y, b.maxY - o.y);
+    }
+
+    /* =====================================================================================
+       MEASURE TOOLS
+       - geometry is read from the parsed DXF (viewer.GetDxf(), needs retainParsedDxf: true)
+       - everything is drawn on a separate 2D canvas (#ov) laid over the viewer's WebGL canvas
+       - all measurements are stored in DRAWING coordinates, so they stay put while you pan / zoom
+       ===================================================================================== */
+
+    var SNAP_PX = 12;      // how close (screen pixels) the cursor must be to snap to a point
+    var PICK_PX = 8;       // how close to a line / circle to pick it
+    var RED = '#e11d48', BLUE = '#2563eb', AMBER = '#d97706';
+
+    var geo = { segs: [], circs: [], pts: [], texts: [] };
+    var hidden = {};       // layer name -> true while that layer is hidden (kept per sheet)
+    var layerCounts = {};  // layer name -> number of entities on it
+    var mode = null;       // null | 'dist' | 'circ' | 'ang'
+    var pending = null;    // first pick, waiting for the second
+    var list = [];         // finished measurements (oldest first)
+    var hover = null;      // what is under the cursor right now
+    var ov = document.getElementById('ov');
+    var ctx = ov.getContext('2d');
+    var cssW = 0, cssH = 0, raf = 0;
+
+    // ---------- geometry from the parsed DXF ----------
+    var RANK = { end: 0, center: 0, mid: 1, quad: 2 };
+
+    function extract(dxf) {
+        var segs = [], circs = [], pmap = new Map(), lay = '0', dtexts = [], tid = 0, curH = '', curK = '';
+        layerCounts = {};
+
+        function addPt(x, y, type) {
+            var key = lay + '|' + Math.round(x * 100) + ',' + Math.round(y * 100);
+            var ex = pmap.get(key);
+            if (!ex || RANK[type] < RANK[ex.type]) pmap.set(key, { x: x, y: y, type: type, layer: lay });
+        }
+        function addSeg(x1, y1, x2, y2, withMid, idx) {
+            if (x1 === x2 && y1 === y2) return;
+            // h = handle of the DXF entity, k = its type, i = segment number inside a polyline (the CAD tools need these)
+            segs.push({ x1: x1, y1: y1, x2: x2, y2: y2, layer: lay, h: curH, k: curK, i: idx || 0 });
+            addPt(x1, y1, 'end'); addPt(x2, y2, 'end');
+            if (withMid) addPt((x1 + x2) / 2, (y1 + y2) / 2, 'mid');
+        }
+
+        // text of the drawing, with a box around it (used to pick it, and to cover it when it is changed)
+        function collectText(e, layer) {
+            var isM = e.type === 'MTEXT', raw = e.text || '', locked = null, ha = 0, va = 0, x, y, h, xs = 1;
+            if (isM) {
+                var pos = e.position || { x: 0, y: 0 };
+                x = pos.x; y = pos.y; h = e.height || 0;
+                var att = e.attachmentPoint || 1;
+                ha = (att - 1) % 3; va = [3, 2, 1][Math.floor((att - 1) / 3)];
+                if (e.width > 0) locked = 'it is wrapped inside a table cell';
+                else if (/\\[A-Za-z]|\n|[{}]/.test(raw)) locked = 'it has several lines or special formatting';
+                if ((e.rotation && Math.abs(e.rotation) > 0.01) || (e.direction && Math.abs(e.direction.y) > 1e-6)) locked = 'it is rotated';
+            } else {
+                ha = e.halign || 0; va = e.valign || 0;
+                var anchor = ((ha || va) && e.endPoint) ? e.endPoint : e.startPoint;
+                if (!anchor) return;
+                x = anchor.x; y = anchor.y; h = e.textHeight || 0; xs = e.xScale || 1;
+                if (ha > 2) locked = 'its alignment (aligned / fit) is not supported';
+                if (e.rotation && Math.abs(e.rotation) > 0.01) locked = 'it is rotated';
+            }
+            if (!(h > 0)) return;
+            raw = raw.replace(/%%[cC]/g, '\u00D8').replace(/%%[dD]/g, '\u00B0').replace(/%%[pP]/g, '\u00B1')
+                     .replace(/\\U\+([0-9A-Fa-f]{4})/g, function (m, h) { return String.fromCharCode(parseInt(h, 16)); });
+            var box = textBox(raw || ' ', h, x, y, ha, va, xs);
+            if (isM && e.width > 0) {                                   // wrapped note: reference width, estimated number of lines
+                var bw = e.width, nl = Math.max(1, Math.ceil(emWidth(raw) * FS * h / bw)), bh = nl * 1.67 * h;
+                var bx0 = ha === 1 ? x - bw / 2 : ha === 2 ? x - bw : x;
+                var byt = va === 3 ? y : va === 2 ? y + bh / 2 : y + bh;
+                box = { x0: bx0, x1: bx0 + bw, yb: byt - bh, yt: byt };
+            }
+            dtexts.push({ id: tid++, handle: (e.handle || '').toUpperCase(), text: raw, x: x, y: y, h: h, ha: ha, va: va, xs: xs, layer: layer, locked: locked, box: box });
+        }
+
+        (dxf.entities || []).forEach(function (e) {
+            var v = e.vertices || [], i;
+            lay = e.layer || '0'; curH = (e.handle || '').toUpperCase(); curK = e.type;
+            layerCounts[lay] = (layerCounts[lay] || 0) + 1;
+            switch (e.type) {
+                case 'LINE':
+                    if (v.length >= 2) addSeg(v[0].x, v[0].y, v[1].x, v[1].y, true);
+                    break;
+                case 'LWPOLYLINE':
+                case 'POLYLINE':
+                    for (i = 0; i < v.length - 1; i++) addSeg(v[i].x, v[i].y, v[i + 1].x, v[i + 1].y, false, i);
+                    if (e.shape && v.length > 2) addSeg(v[v.length - 1].x, v[v.length - 1].y, v[0].x, v[0].y, false, v.length - 1);
+                    break;
+                case 'CIRCLE':
+                    circs.push({ cx: e.center.x, cy: e.center.y, r: e.radius, arc: false, layer: lay, h: curH });
+                    addPt(e.center.x, e.center.y, 'center');
+                    addPt(e.center.x + e.radius, e.center.y, 'quad'); addPt(e.center.x - e.radius, e.center.y, 'quad');
+                    addPt(e.center.x, e.center.y + e.radius, 'quad'); addPt(e.center.x, e.center.y - e.radius, 'quad');
+                    break;
+                case 'ARC':
+                    circs.push({ cx: e.center.x, cy: e.center.y, r: e.radius, arc: true, a0: e.startAngle, a1: e.endAngle, layer: lay, h: curH });
+                    addPt(e.center.x, e.center.y, 'center');
+                    addPt(e.center.x + e.radius * Math.cos(e.startAngle), e.center.y + e.radius * Math.sin(e.startAngle), 'end');
+                    addPt(e.center.x + e.radius * Math.cos(e.endAngle),   e.center.y + e.radius * Math.sin(e.endAngle),   'end');
+                    var mid = e.startAngle + sweepOf(e.startAngle, e.endAngle) / 2;
+                    addPt(e.center.x + e.radius * Math.cos(mid), e.center.y + e.radius * Math.sin(mid), 'mid');
+                    break;
+                case 'TEXT':
+                case 'MTEXT':
+                    collectText(e, lay);
+                    break;
+            }
+        });
+
+        geo = { segs: segs, circs: circs, pts: Array.from(pmap.values()), texts: dtexts };
+    }
+
+    function sweepOf(a0, a1) {                       // counter-clockwise sweep, radians, in (0, 2*PI]
+        var s = a1 - a0, TAU = Math.PI * 2;
+        while (s <= 0) s += TAU;
+        while (s > TAU) s -= TAU;
+        return s;
+    }
+    function angleInArc(a, a0, a1) {
+        var TAU = Math.PI * 2, d = a - a0;
+        while (d < 0) d += TAU;
+        while (d >= TAU) d -= TAU;
+        return d <= sweepOf(a0, a1) + 1e-9;
+    }
+
+    // ---------- drawing <-> screen ----------
+    // The viewer's scene = drawing coordinates minus viewer.GetOrigin(); its camera is orthographic and never rotated.
+    function view() {
+        var cam = viewer.GetCamera(), o = viewer.GetOrigin();
+        var halfW = (cam.right - cam.left) / 2 / cam.zoom;
+        var halfH = (cam.top - cam.bottom) / 2 / cam.zoom;
+        return { cx: cam.position.x + o.x, cy: cam.position.y + o.y, halfW: halfW, halfH: halfH };
+    }
+    function worldToPx(wx, wy) {
+        var v = view();
+        return { x: ((wx - v.cx) / v.halfW + 1) / 2 * cssW,
+                 y: (1 - (wy - v.cy) / v.halfH) / 2 * cssH };
+    }
+    function pxToWorld(px, py) {
+        var v = view();
+        return { x: v.cx + (px / cssW * 2 - 1) * v.halfW,
+                 y: v.cy + (1 - py / cssH * 2) * v.halfH };
+    }
+    function pxPerUnit() { return cssW / (2 * view().halfW); }
+
+    // ---------- snapping / picking ----------
+    function snapAt(px, py) {
+        var w = pxToWorld(px, py), r = SNAP_PX / pxPerUnit(), r2 = r * r;
+        var best = null, bs = Infinity, pts = geo.pts;
+        for (var i = 0; i < pts.length; i++) {
+            var p = pts[i];
+            if (hidden[p.layer]) continue;                  // never snap to something that is hidden
+            var dx = p.x - w.x;
+            if (dx > r || dx < -r) continue;
+            var dy = p.y - w.y;
+            if (dy > r || dy < -r) continue;
+            var d = dx * dx + dy * dy;
+            if (d > r2) continue;
+            var score = d * (1 + 0.35 * RANK[p.type]);      // ends / centres win over midpoints / quadrants
+            if (score < bs) { bs = score; best = p; }
+        }
+        return best ? { x: best.x, y: best.y, type: best.type } : { x: w.x, y: w.y, type: 'free' };
+    }
+
+    function distToSeg(px, py, s) {
+        var dx = s.x2 - s.x1, dy = s.y2 - s.y1, l2 = dx * dx + dy * dy;
+        var t = l2 ? ((px - s.x1) * dx + (py - s.y1) * dy) / l2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        var qx = s.x1 + t * dx - px, qy = s.y1 + t * dy - py;
+        return Math.sqrt(qx * qx + qy * qy);
+    }
+    function pickSeg(px, py) {
+        var w = pxToWorld(px, py), tol = PICK_PX / pxPerUnit(), best = null, bd = tol, segs = geo.segs;
+        for (var i = 0; i < segs.length; i++) {
+            var s = segs[i];
+            if (hidden[s.layer]) continue;
+            if (w.x < Math.min(s.x1, s.x2) - tol || w.x > Math.max(s.x1, s.x2) + tol ||
+                w.y < Math.min(s.y1, s.y2) - tol || w.y > Math.max(s.y1, s.y2) + tol) continue;
+            var d = distToSeg(w.x, w.y, s);
+            if (d <= bd) { bd = d; best = s; }
+        }
+        return best;
+    }
+    function pickCircle(px, py) {
+        var w = pxToWorld(px, py), tol = PICK_PX / pxPerUnit(), best = null, bd = tol, cs = geo.circs;
+        for (var i = 0; i < cs.length; i++) {
+            var c = cs[i];
+            if (hidden[c.layer]) continue;
+            var dx = w.x - c.cx, dy = w.y - c.cy, dist = Math.sqrt(dx * dx + dy * dy);
+            var d = Math.abs(dist - c.r);
+            if (c.arc && !angleInArc(Math.atan2(dy, dx), c.a0, c.a1)) d = Infinity;
+            if (dist < tol && dist < d) d = dist;           // clicking the centre picks the circle too
+            if (d <= bd) { bd = d; best = c; }
+        }
+        return best;
+    }
+
+    // ---------- angle between two lines ----------
+    // The angle is the one between the two rays that run from the lines' intersection towards the points you clicked.
+    function computeAngle(s1, c1, s2, c2) {
+        function unit(s) { var dx = s.x2 - s.x1, dy = s.y2 - s.y1, l = Math.sqrt(dx * dx + dy * dy); return { x: dx / l, y: dy / l }; }
+        var u1 = unit(s1), u2 = unit(s2);
+        var cross = u1.x * u2.y - u1.y * u2.x;
+        if (Math.abs(cross) < 1e-9) {                                   // parallel: report the gap instead
+            var gap = Math.abs((s2.x1 - s1.x1) * u1.y - (s2.y1 - s1.y1) * u1.x);
+            return { parallel: true, gap: gap, deg: 0 };
+        }
+        var t = ((s2.x1 - s1.x1) * u2.y - (s2.y1 - s1.y1) * u2.x) / cross;
+        var I = { x: s1.x1 + t * u1.x, y: s1.y1 + t * u1.y };
+        var k1 = ((c1.x - I.x) * u1.x + (c1.y - I.y) * u1.y) >= 0 ? 1 : -1;
+        var k2 = ((c2.x - I.x) * u2.x + (c2.y - I.y) * u2.y) >= 0 ? 1 : -1;
+        var r1 = { x: u1.x * k1, y: u1.y * k1 }, r2 = { x: u2.x * k2, y: u2.y * k2 };
+        var dot = Math.max(-1, Math.min(1, r1.x * r2.x + r1.y * r2.y));
+        return { parallel: false, I: I, r1: r1, r2: r2, c1: c1, c2: c2, deg: Math.acos(dot) * 180 / Math.PI };
+    }
+
+    // ---------- texts ----------
+    function len(v) { return (v * SCALE).toFixed(2); }
+
+    function describe(m) {
+        if (m.type === 'dist') {
+            var dx = m.b.x - m.a.x, dy = m.b.y - m.a.y;
+            m.short = len(Math.sqrt(dx * dx + dy * dy)) + ' ' + UNIT;
+            return 'Distance ' + m.short + '   (\u0394X ' + len(Math.abs(dx)) + ', \u0394Y ' + len(Math.abs(dy)) + ')';
+        }
+        if (m.type === 'circ') {
+            var c = m.c;
+            m.short = '\u00D8 ' + len(2 * c.r) + '  R ' + len(c.r);
+            if (!c.arc) return 'Circle   \u00D8 ' + len(2 * c.r) + ' ' + UNIT + '   R ' + len(c.r) + '   circumference ' + len(2 * Math.PI * c.r);
+            var sw = sweepOf(c.a0, c.a1);
+            return 'Arc   R ' + len(c.r) + ' ' + UNIT + '   \u00D8 ' + len(2 * c.r) + '   sweep ' + (sw * 180 / Math.PI).toFixed(2) + '\u00B0   length ' + len(c.r * sw);
+        }
+        if (m.res.parallel) { m.short = 'parallel, gap ' + len(m.res.gap); return 'Parallel lines   gap ' + len(m.res.gap) + ' ' + UNIT; }
+        m.short = m.res.deg.toFixed(2) + '\u00B0';
+        return 'Angle ' + m.res.deg.toFixed(2) + '\u00B0   (other side ' + (180 - m.res.deg).toFixed(2) + '\u00B0)';
+    }
+
+    function updateReadout() {
+        $readout.innerHTML = '';
+        if (!list.length) { $readout.style.display = 'none'; return; }
+        list.slice(-5).reverse().forEach(function (m) {
+            var d = document.createElement('div'); d.textContent = m.text; $readout.appendChild(d);
+        });
+        $readout.style.display = 'block';
+    }
+
+    function updateHint() {
+        var t = '';
+        if (mode === 'dist') t = pending ? 'Click the second point' : 'Click the first point (snaps to ends, midpoints, centres)';
+        else if (mode === 'circ') t = 'Click a circle or an arc';
+        else if (mode === 'ang') t = pending ? 'Click the second line' : 'Click the first line';
+        else if (mode === 'tadd') t = 'Click where the text should go';
+        else if (mode === 'tedit') t = 'Click a text to change it';
+        else if (mode === 'tdel') t = 'Click a text to delete it';
+        else if (mode === 'cline') t = pending ? 'Click the next point (Shift = straight). Esc to stop' : 'Click the start point (snaps to ends, midpoints, centres)';
+        else if (mode === 'ccirc') t = pending ? 'Click a point on the circle' : 'Click the centre';
+        else if (mode === 'cmove') {
+            var nsel = Object.keys(mv.sel).length;
+            if (mv.phase === 'select') t = nsel ? nsel + ' selected. Enter = continue, Esc = clear selection' : 'Click objects to select (click again to unselect) or Shift+drag a box. Ctrl+A = everything';
+            else if (mv.phase === 'base') t = 'Click the base point (the point you move from)';
+            else t = 'Click where the base point should go (Shift = straight). Esc = back';
+        }
+        else if (mode === 'ctrim') t = 'Click the part of a line to remove';
+        else if (mode === 'cext') t = 'Click near the end of a line to extend it';
+        else if (mode === 'cerase') t = 'Click a line, circle or arc to erase it';
+        else if (mode === 'cexp') t = 'Click a polyline to split it into lines';
+        $hint.textContent = t;
+        $hint.style.display = t ? '' : 'none';
+        $movNext.style.display = (mode === 'cmove' && mv.phase === 'select' && Object.keys(mv.sel).length) ? '' : 'none';
+    }
+
+    // ---------- canvas drawing ----------
+    function line(a, b, color, width, dash) {
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+    }
+    function label(text, x, y, color) {
+        ctx.font = '12px Arial, sans-serif';
+        var w = ctx.measureText(text).width + 10, h = 18;
+        var lx = Math.min(Math.max(x - w / 2, 4), cssW - w - 4), ly = Math.min(Math.max(y - h / 2, 4), cssH - h - 4);
+        ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(lx, ly, w, h);
+        ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(lx + .5, ly + .5, w - 1, h - 1);
+        ctx.fillStyle = '#111'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        ctx.fillText(text, lx + 5, ly + h / 2 + .5);
+    }
+    function marker(p, type, color) {
+        var s = 5;
+        ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.setLineDash([]); ctx.beginPath();
+        if (type === 'end')         ctx.rect(p.x - s, p.y - s, 2 * s, 2 * s);
+        else if (type === 'mid')  { ctx.moveTo(p.x, p.y - s - 1); ctx.lineTo(p.x + s + 1, p.y + s); ctx.lineTo(p.x - s - 1, p.y + s); ctx.closePath(); }
+        else if (type === 'center') { ctx.arc(p.x, p.y, s, 0, 6.2832); ctx.moveTo(p.x - s - 3, p.y); ctx.lineTo(p.x + s + 3, p.y); ctx.moveTo(p.x, p.y - s - 3); ctx.lineTo(p.x, p.y + s + 3); }
+        else if (type === 'quad')   { ctx.moveTo(p.x, p.y - s - 1); ctx.lineTo(p.x + s + 1, p.y); ctx.lineTo(p.x, p.y + s + 1); ctx.lineTo(p.x - s - 1, p.y); ctx.closePath(); }
+        else                        { ctx.moveTo(p.x - s, p.y); ctx.lineTo(p.x + s, p.y); ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x, p.y + s); }
+        ctx.stroke();
+    }
+    function segPx(s) { return [worldToPx(s.x1, s.y1), worldToPx(s.x2, s.y2)]; }
+    function strokeSeg(s, color, width) { var p = segPx(s); line(p[0], p[1], color, width); }
+
+    function strokeCircle(c, color, width) {
+        var p = worldToPx(c.cx, c.cy), R = c.r * pxPerUnit();
+        ctx.beginPath();
+        if (c.arc) ctx.arc(p.x, p.y, R, -c.a0, -c.a1, true);    // DXF angles run counter-clockwise, screen angles clockwise
+        else ctx.arc(p.x, p.y, R, 0, Math.PI * 2);
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash([]); ctx.stroke();
+    }
+
+    function drawMeasure(m) {
+        if (m.type === 'dist') {
+            var a = worldToPx(m.a.x, m.a.y), b = worldToPx(m.b.x, m.b.y);
+            var corner = worldToPx(m.b.x, m.a.y);
+            line(a, corner, 'rgba(225,29,72,.35)', 1, [4, 3]);              // the dX / dY legs
+            line(corner, b, 'rgba(225,29,72,.35)', 1, [4, 3]);
+            line(a, b, RED, 1.6);
+            marker(a, 'free', RED); marker(b, 'free', RED);
+            var nx = -(b.y - a.y), ny = b.x - a.x, nl = Math.sqrt(nx * nx + ny * ny) || 1;
+            label(m.short, (a.x + b.x) / 2 + nx / nl * 16, (a.y + b.y) / 2 + ny / nl * 16, RED);
+        } else if (m.type === 'circ') {
+            var c = m.c, pc = worldToPx(c.cx, c.cy), R = c.r * pxPerUnit();
+            strokeCircle(c, RED, 2);
+            marker(pc, 'center', RED);
+            var th = c.arc ? c.a0 + sweepOf(c.a0, c.a1) / 2 : Math.atan2(m.at.y - c.cy, m.at.x - c.cx);
+            var e1 = { x: pc.x + R * Math.cos(-th), y: pc.y + R * Math.sin(-th) };
+            var e2 = { x: pc.x - R * Math.cos(-th), y: pc.y - R * Math.sin(-th) };
+            line(c.arc ? pc : e2, e1, RED, 1.4);                              // radius for an arc, diameter for a circle
+            label(m.short, pc.x + (e1.x - pc.x) * 0.5 + 0, pc.y + (e1.y - pc.y) * 0.5 - 16, RED);
+        } else {
+            strokeSeg(m.s1, RED, 2); strokeSeg(m.s2, RED, 2);
+            var r = m.res;
+            if (r.parallel) {
+                var q1 = worldToPx((m.s1.x1 + m.s1.x2) / 2, (m.s1.y1 + m.s1.y2) / 2), q2 = worldToPx((m.s2.x1 + m.s2.x2) / 2, (m.s2.y1 + m.s2.y2) / 2);
+                label(m.short, (q1.x + q2.x) / 2, (q1.y + q2.y) / 2, RED);
+                return;
+            }
+            var pI = worldToPx(r.I.x, r.I.y), pc1 = worldToPx(r.c1.x, r.c1.y), pc2 = worldToPx(r.c2.x, r.c2.y);
+            line(pI, pc1, 'rgba(225,29,72,.45)', 1, [4, 3]);                  // extensions up to the intersection
+            line(pI, pc2, 'rgba(225,29,72,.45)', 1, [4, 3]);
+            var a1 = Math.atan2(-r.r1.y, r.r1.x), a2 = Math.atan2(-r.r2.y, r.r2.x);   // screen angles (Y is flipped)
+            var diff = a2 - a1;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff <= -Math.PI) diff += Math.PI * 2;
+            ctx.beginPath(); ctx.arc(pI.x, pI.y, 34, a1, a2, diff < 0);
+            ctx.strokeStyle = RED; ctx.lineWidth = 1.6; ctx.setLineDash([]); ctx.stroke();
+            var am = a1 + diff / 2;
+            label(m.short, pI.x + Math.cos(am) * 62, pI.y + Math.sin(am) * 62, RED);
+        }
+    }
+
+    function drawLive() {
+        if (!mode || !hover) { if (pending) liveOnlyPending(); return; }
+
+        if (mode === 'dist') {
+            var hp = worldToPx(hover.p.x, hover.p.y);
+            if (pending) {
+                var pa = worldToPx(pending.a.x, pending.a.y);
+                line(pa, hp, BLUE, 1.2, [6, 4]);
+                marker(pa, pending.a.type, BLUE);
+                var dx = hover.p.x - pending.a.x, dy = hover.p.y - pending.a.y;
+                label(len(Math.sqrt(dx * dx + dy * dy)) + ' ' + UNIT, (pa.x + hp.x) / 2, (pa.y + hp.y) / 2 - 16, BLUE);
+            }
+            marker(hp, hover.p.type, hover.p.type === 'free' ? '#888' : AMBER);
+        } else if (mode === 'circ') {
+            if (hover.kind === 'circ') strokeCircle(hover.c, BLUE, 2.5);
+        } else if (mode === 'ang') {
+            if (pending) strokeSeg(pending.s, BLUE, 2.5);
+            if (hover.kind === 'seg') strokeSeg(hover.s, AMBER, 2.5);
+        } else if (isTextMode(mode)) {
+            if (hover.kind === 'text') strokeBox(hover.d ? hover.d.box : boxOf(hover.u), hover.d && hover.d.locked ? '#999' : PURPLE);
+        } else {
+            drawCadLive();
+        }
+    }
+    function liveOnlyPending() {
+        if (mode === 'ang' && pending) strokeSeg(pending.s, BLUE, 2.5);
+        if (mode === 'dist' && pending) marker(worldToPx(pending.a.x, pending.a.y), pending.a.type, BLUE);
+        if ((mode === 'cline' || mode === 'ccirc') && pending) marker(worldToPx(pending.a.x, pending.a.y), pending.a.type, TEAL);
+    }
+
+    function draw() {
+        raf = 0;
+        if (!viewer || !cssW) return;
+        ctx.clearRect(0, 0, cssW, cssH);
+        texts.forEach(drawCover);          // all white covers first ...
+        texts.forEach(drawUserText);       // ... then all new text, so a cover never hides another change
+        list.forEach(drawMeasure);
+        drawLive();
+        drawMoveLayer();
+    }
+    function schedule() { if (!raf) raf = requestAnimationFrame(draw); }
+
+    function sizeOverlay() {
+        var c = viewer && viewer.GetCanvas();
+        if (!c) return;
+        cssW = c.clientWidth; cssH = c.clientHeight;
+        var dpr = window.devicePixelRatio || 1;
+        ov.width = Math.round(cssW * dpr); ov.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        schedule();
+    }
+
+    // ---------- modes and input ----------
+    function setMode(m) {
+        mode = (mode === m) ? null : m;
+        pending = null; hover = null; resetMove();
+        Array.prototype.forEach.call($mtools.querySelectorAll('button[data-mode]'), function (b) {
+            b.classList.toggle('on', b.getAttribute('data-mode') === mode);
+        });
+        viewer.GetCanvas().style.cursor = !mode ? '' : (mode === 'tedit' || mode === 'tdel' || mode === 'cerase' || mode === 'cexp' || mode === 'cmove') ? 'pointer' : 'crosshair';
+        closeEditor();
+        updateMeasureButton(); updateTextButton();
+        updateHint(); schedule();
+    }
+
+
+
+    /* =====================================================================================
+       TEXT: add / edit / delete   (EXAMPLE VERSION)
+       - "mine" = text the user added or changed. It is drawn in purple on the overlay canvas, over the drawing.
+       - Changing an existing DXF text: the original is covered with a white box and the new text is drawn on top.
+       - Kept in sessionStorage per sheet (like the measurements). NOT written into the DXF file yet.
+       ===================================================================================== */
+
+    var PURPLE = '#7c3aed';
+    var FS = 1.365;                    // the viewer draws a DXF text of height h with a font size of about 1.365 x h (measured)
+    var CHARW = [                      // advance widths of Liberation Sans / Arial, ASCII 32..126, in 1/1000 em
+        278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+        556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+        1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+        667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+        333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+        556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584
+    ];
+    var texts = [];                    // mine: { id, kind: 'new' | 'edit', x, y, h, text, ha, va, xs, cover, src, orig, layer }
+    var nextTextId = 1;
+    var editorOk = null;
+
+    function emWidth(str) {
+        var w = 0;
+        for (var i = 0; i < str.length; i++) {
+            var c = str.charCodeAt(i);
+            w += (c >= 32 && c <= 126) ? CHARW[c - 32] : (c === 0xD8 ? 778 : c === 0xB0 ? 400 : c === 0xB1 ? 549 : 600);
+        }
+        return w / 1000;
+    }
+
+    // box around a text: ha 0/1/2 = left/centre/right, va 0/1/2/3 = baseline/bottom/middle/top (DXF codes)
+    function textBox(text, h, x, y, ha, va, xs) {
+        var w = emWidth(text) * FS * h * (xs || 1);
+        var x0 = ha === 1 ? x - w / 2 : ha === 2 ? x - w : x, yb, yt;
+        if (va === 3)      { yt = y;            yb = y - 1.28 * h; }
+        else if (va === 2) { yb = y - 0.64 * h; yt = y + 0.64 * h; }
+        else if (va === 1) { yb = y;            yt = y + 1.28 * h; }
+        else               { yb = y - 0.28 * h; yt = y + 1.0 * h; }
+        return { x0: x0, x1: x0 + w, yb: yb, yt: yt };
+    }
+    function padBox(b, h) { var p = 0.12 * h; return { x0: b.x0 - p, x1: b.x1 + p, yb: b.yb - p, yt: b.yt + p }; }
+    function boxOf(t) {
+        var b = textBox(t.text || ' ', t.h, t.x, t.y, t.ha, t.va, t.xs);
+        return (t.text || !t.cover) ? b : t.cover;       // a blanked text is picked by the box it covers
+    }
+
+    function toast(msg) {
+        $toast.textContent = msg; $toast.style.display = 'block';
+        clearTimeout(toast.t); toast.t = setTimeout(function () { $toast.style.display = 'none'; }, 3500);
+    }
+
+    function textsChanged() { saveNow(); schedule(); updateDownloadButton(); }
+
+    // ---------- drawing ----------
+    function drawCover(t) {
+        if (!t.cover || hidden[t.layer]) return;
+        var a = worldToPx(t.cover.x0, t.cover.yt), b = worldToPx(t.cover.x1, t.cover.yb);
+        ctx.fillStyle = '#fff'; ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    }
+    function drawUserText(t) {
+        if (!t.text) return;
+        var fs = FS * t.h * pxPerUnit();
+        if (fs < 1.5) return;                                    // too small to see
+        var p = worldToPx(t.x, t.y);
+        ctx.font = fs + 'px Arial, Helvetica, sans-serif';
+        ctx.fillStyle = PURPLE;
+        ctx.textAlign = t.ha === 1 ? 'center' : t.ha === 2 ? 'right' : 'left';
+        ctx.textBaseline = t.va === 3 ? 'top' : t.va === 2 ? 'middle' : t.va === 1 ? 'bottom' : 'alphabetic';
+        ctx.fillText(t.text, p.x, p.y);
+    }
+    function strokeBox(b, color) {
+        var a = worldToPx(b.x0, b.yt), c = worldToPx(b.x1, b.yb);
+        ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+        ctx.strokeRect(a.x - 2, a.y - 2, c.x - a.x + 4, c.y - a.y + 4); ctx.setLineDash([]);
+    }
+
+    // ---------- picking ----------
+    function pickText(px, py) {
+        var w = pxToWorld(px, py), tol = 4 / pxPerUnit(), best = null, bestArea = Infinity;
+        function test(b, ref) {
+            if (w.x >= b.x0 - tol && w.x <= b.x1 + tol && w.y >= b.yb - tol && w.y <= b.yt + tol) {
+                var area = (b.x1 - b.x0) * (b.yt - b.yb);
+                if (area < bestArea) { bestArea = area; best = ref; }
+            }
+        }
+        texts.forEach(function (t) { test(boxOf(t), { u: t }); });          // my own text first
+        if (best) return best;
+        var replaced = {};
+        texts.forEach(function (t) { if (t.src >= 0) replaced[t.src] = true; });
+        geo.texts.forEach(function (d) { if (!replaced[d.id] && !hidden[d.layer]) test(d.box, { d: d }); });
+        return best;
+    }
+
+    // ---------- the small editor box ----------
+    function closeEditor() { $ted.style.display = 'none'; editorOk = null; }
+    function openEditor(px, py, title, text, height, onOk) {
+        closeEditor();
+        document.getElementById('tedTitle').textContent = title;
+        $tedText.value = text || '';
+        document.getElementById('tedHeightRow').style.display = (height == null) ? 'none' : '';
+        if (height != null) $tedHeight.value = String(height);
+        $ted.style.left = Math.max(4, Math.min(px, cssW - 262)) + 'px';
+        $ted.style.top = Math.max(4, Math.min(py + 12, cssH - 140)) + 'px';
+        $ted.style.display = 'block';
+        editorOk = function () {
+            var h = parseFloat($tedHeight.value);
+            onOk($tedText.value, (isFinite(h) && h > 0) ? h : height);
+            closeEditor();
+        };
+        $tedText.focus(); $tedText.select();
+    }
+
+    // ---------- the three actions ----------
+    function addText(px, py) {
+        var wp = pxToWorld(px, py), h0 = Number((14 / pxPerUnit()).toPrecision(2));     // about 14 screen pixels tall
+        openEditor(px, py, 'Add text', '', h0, function (txt, h) {
+            txt = txt.trim(); if (!txt) return;
+            texts.push({ id: nextTextId++, kind: 'new', x: wp.x, y: wp.y, h: h, text: txt, ha: 0, va: 0, xs: 1, cover: null, src: -1, layer: '0' });
+            textsChanged();
+        });
+    }
+
+    function editText(hit, px, py) {
+        if (hit.u) {
+            var u = hit.u;
+            openEditor(px, py, 'Edit text', u.text, u.kind === 'new' ? u.h : null, function (txt, h) {
+                txt = txt.trim();
+                if (u.kind === 'new') {
+                    if (!txt) texts.splice(texts.indexOf(u), 1); else { u.text = txt; if (h) u.h = h; }
+                } else {
+                    if (txt === u.orig) texts.splice(texts.indexOf(u), 1);        // back to the original: drop the change
+                    else u.text = txt;
+                }
+                textsChanged();
+            });
+        } else {
+            var d = hit.d;
+            openEditor(px, py, 'Edit text', d.text, null, function (txt) {
+                txt = txt.trim();
+                if (txt === d.text) return;
+                texts.push({ id: nextTextId++, kind: 'edit', x: d.x, y: d.y, h: d.h, text: txt, ha: d.ha, va: d.va, xs: d.xs,
+                             cover: padBox(d.box, d.h), src: d.id, orig: d.text, layer: d.layer });
+                textsChanged();
+            });
+        }
+    }
+
+    function deleteText(hit) {
+        if (hit.u) {
+            texts.splice(texts.indexOf(hit.u), 1);       // added text: gone. Changed text: the original comes back.
+        } else {
+            var d = hit.d;                                // existing text: blank it (Delete on the blank box brings it back)
+            texts.push({ id: nextTextId++, kind: 'edit', x: d.x, y: d.y, h: d.h, text: '', ha: d.ha, va: d.va, xs: d.xs,
+                         cover: padBox(d.box, d.h), src: d.id, orig: d.text, layer: d.layer });
+        }
+        textsChanged();
+    }
+
+
+    /* =====================================================================================
+       DOWNLOAD THE SHEET AS DXF, WITH THE TEXT CHANGES  (done in the browser, no server needed)
+
+       The DXF is plain text made of "group code / value" line pairs. Every entity has a handle (group code 5):
+         - changed text   -> find the TEXT / MTEXT entity by its handle and replace its text (group code 1)
+         - blanked text   -> remove that entity
+         - added text     -> append a new TEXT entity at the end of the ENTITIES section, with a new unique handle
+       Position, height, layer, alignment and style of changed text stay exactly as they were.
+       ===================================================================================== */
+
+    // a text for a DXF string: ° and ± use the usual %% codes, every other non-ASCII character (Ø, é, ...) uses \U+XXXX
+    function dxfString(str) {
+        var out = '';
+        for (var i = 0; i < str.length; i++) {
+            var c = str.charCodeAt(i);
+            if (c === 0xB0) out += '%%d';
+            else if (c === 0xB1) out += '%%p';
+            else if (c > 126) out += '\\U+' + ('0000' + c.toString(16).toUpperCase()).slice(-4);
+            else if (c < 32) out += ' ';
+            else out += str.charAt(i);
+        }
+        return out;
+    }
+
+    function buildEditedDxf() {
+        var nl = dxfText.indexOf('\r\n') >= 0 ? '\r\n' : '\n';
+        var L = dxfText.split(/\r?\n/);
+        if (L.length && L[L.length - 1] === '') L.pop();
+        function c(i) { return (L[i] || '').trim(); }
+
+        // 1) the ENTITIES section
+        var secStart = -1, secEnd = -1, i;
+        for (i = 0; i + 3 < L.length; i += 2) {
+            if (c(i) === '0' && c(i + 1) === 'SECTION' && c(i + 2) === '2' && c(i + 3) === 'ENTITIES') { secStart = i + 4; break; }
+        }
+        if (secStart < 0) throw new Error('the ENTITIES section was not found');
+        for (i = secStart; i + 1 < L.length; i += 2) { if (c(i) === '0' && c(i + 1) === 'ENDSEC') { secEnd = i; break; } }
+        if (secEnd < 0) throw new Error('the ENTITIES section is not closed');
+
+        // 2) its entities, each with its handle (group code 5) and owner (group code 330)
+        var ents = [];
+        for (i = secStart; i < secEnd; i += 2) {
+            if (c(i) === '0') ents.push({ type: c(i + 1), start: i, end: secEnd, handle: '', owner: '' });
+            else if (ents.length) {
+                var cur = ents[ents.length - 1];
+                if (c(i) === '5' && !cur.handle) cur.handle = c(i + 1).toUpperCase();
+                else if (c(i) === '330' && !cur.owner) cur.owner = c(i + 1);
+            }
+        }
+        for (i = 0; i < ents.length - 1; i++) ents[i].end = ents[i + 1].start;
+        var owner = '';
+        ents.forEach(function (e) { if (!owner && e.owner) owner = e.owner; });
+
+        // 3) the next free handle (new entities need a unique one)
+        var maxH = 0, seedAt = -1;
+        for (i = 0; i + 1 < L.length; i += 2) {
+            var code = c(i);
+            if (code === '5' || code === '105') { var hv = parseInt(c(i + 1), 16); if (hv > maxH) maxH = hv; }
+            else if (code === '9' && c(i + 1) === '$HANDSEED') seedAt = i + 3;      // the next pair is: 5 / <value>
+        }
+        var seed = seedAt > 0 ? parseInt(c(seedAt), 16) : 0;
+        var nextH = Math.max(maxH + 1, seed || 0);
+
+        // 4) what to change
+        var edits = {};
+        texts.forEach(function (t) {
+            var d = t.src >= 0 ? geo.texts[t.src] : null;
+            if (d && d.handle) edits[d.handle.toUpperCase()] = t.text;
+        });
+        var added = texts.filter(function (t) { return t.kind === 'new' && t.text; });
+        if (seedAt > 0) L[seedAt] = (nextH + added.length).toString(16).toUpperCase();   // keep the handle counter ahead of the new handles
+
+        // 5) write the new file
+        var out = L.slice(0, secStart);
+        ents.forEach(function (e) {
+            var has = e.handle && Object.prototype.hasOwnProperty.call(edits, e.handle);
+            var k;
+            if (!has) { for (k = e.start; k < e.end; k++) out.push(L[k]); return; }
+            var txt = edits[e.handle];
+            if (txt === '') return;                                           // blanked text: the entity is removed
+            var done = false;
+            for (k = e.start; k < e.end; k += 2) {
+                var gc = c(k);
+                if (gc === '1' && !done) { out.push(L[k]); out.push(dxfString(txt)); done = true; continue; }
+                if (gc === '3' && e.type === 'MTEXT') continue;                // long MTEXT continues in group code 3: dropped
+                out.push(L[k]); out.push(L[k + 1]);
+            }
+            if (!done) throw new Error('a text could not be changed (no text value found)');
+        });
+        added.forEach(function (t) {
+            var P = ['0', 'TEXT', '5', (nextH++).toString(16).toUpperCase()];
+            if (owner) P.push('330', owner);
+            P.push('100', 'AcDbEntity', '8', '0', '100', 'AcDbText',
+                   '10', t.x.toFixed(6), '20', t.y.toFixed(6), '30', '0.0',
+                   '40', String(Number(t.h.toFixed(6))), '1', dxfString(t.text), '100', 'AcDbText');
+            for (var q = 0; q < P.length; q++) out.push(P[q]);
+        });
+        for (i = secEnd; i < L.length; i++) out.push(L[i]);
+        return out.join(nl) + nl;
+    }
+
+    function updateDownloadButton() {
+        $dl.textContent = '\u2B07 DXF' + ((texts.length || actions.length) ? ' (edited)' : '');
+    }
+
+    function downloadDxf() {
+        try {
+            var n = texts.length, g = actions.length, edited = n || g;
+            var data = n ? buildEditedDxf() : dxfText;                 // dxfText already contains the drawing changes
+            var blob = new Blob([data], { type: 'application/dxf' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = PART + 'Sheet' + sheet + (edited ? '_edited' : '') + '.dxf';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+            var parts = [];
+            if (g) parts.push(g + ' drawing change' + (g === 1 ? '' : 's'));
+            if (n) parts.push(n + ' text change' + (n === 1 ? '' : 's'));
+            toast('Sheet ' + sheet + ' downloaded' + (parts.length ? ' with ' + parts.join(' and ') : '') + '.');
+        } catch (e) {
+            console.error(e);
+            toast('The DXF could not be prepared: ' + (e && e.message ? e.message : e));
+        }
+    }
+
+
+    /* =====================================================================================
+       CAD TOOLS: Line, Circle, Erase, Explode, Trim, Extend  (+ Undo)
+
+       How it works - the idea in four steps:
+         1. The DXF file is plain text. We read its ENTITIES section into a small model: a list of entities, each one
+            a list of "group code / value" lines, found again by its handle (group code 5).
+         2. Every tool does its job as a few LOW-LEVEL OPERATIONS on that model (erase, setline, newline, newcircle,
+            explode). One click = one "action" = a list of operations.
+         3. The model is written back to DXF text and loaded into the viewer again, so the panel shows the REAL geometry
+            (a trimmed line really is shorter - nothing is painted over it).
+         4. The list of actions is saved (sessionStorage) and replayed over the original file when the panel is opened again.
+            The download is the same text, so it contains exactly what you see.
+       ===================================================================================== */
+
+    var baseText = '';        // the DXF exactly as the server sent it
+    var actions = [];         // one entry per user action: the list of its operations
+    var workModel = null;     // the parsed ENTITIES of baseText with all actions applied (built when needed)
+    var busy = false;         // true while the drawing is being rebuilt: clicks are ignored
+    var shiftDown = false, lastPx = 0, lastPy = 0;
+    var TEAL = '#0e7490', EPS = 1e-7;
+
+    // ---------- 1. the DXF entities as a model ----------
+    function parseModel(text) {
+        var nl = text.indexOf('\r\n') >= 0 ? '\r\n' : '\n';
+        var L = text.split(/\r?\n/);
+        if (L.length && L[L.length - 1] === '') L.pop();
+        function c(i) { return (L[i] || '').trim(); }
+
+        var secStart = -1, secEnd = -1, i;
+        for (i = 0; i + 3 < L.length; i += 2) {
+            if (c(i) === '0' && c(i + 1) === 'SECTION' && c(i + 2) === '2' && c(i + 3) === 'ENTITIES') { secStart = i + 4; break; }
+        }
+        if (secStart < 0) throw new Error('the ENTITIES section was not found');
+        for (i = secStart; i + 1 < L.length; i += 2) { if (c(i) === '0' && c(i + 1) === 'ENDSEC') { secEnd = i; break; } }
+        if (secEnd < 0) throw new Error('the ENTITIES section is not closed');
+
+        var ents = [], byHandle = {}, cur = null, owner = '';
+        for (i = secStart; i < secEnd; i += 2) {
+            var code = c(i);
+            if (code === '0') {
+                var type = c(i + 1);
+                // an old-style POLYLINE is followed by VERTEX entities and a SEQEND: keep them together as ONE entity
+                if (cur && cur.type === 'POLYLINE' && !cur.sealed && (type === 'VERTEX' || type === 'SEQEND')) {
+                    cur.lines.push(L[i], L[i + 1]);
+                    if (type === 'SEQEND') cur.sealed = true;
+                    continue;
+                }
+                cur = { type: type, handle: '', lines: [L[i], L[i + 1]], dead: false, sealed: false };
+                ents.push(cur);
+            } else if (cur) {
+                cur.lines.push(L[i], L[i + 1]);
+                if (code === '5' && !cur.handle) cur.handle = c(i + 1).toUpperCase();
+                else if (code === '330' && !owner) owner = c(i + 1);
+            }
+        }
+        ents.forEach(function (e) { if (e.handle) byHandle[e.handle] = e; });
+
+        // the next free handle: new entities need a unique one
+        var maxH = 0, seedAt = -1;
+        for (i = 0; i + 1 < L.length; i += 2) {
+            var cd = c(i);
+            if (cd === '5' || cd === '105') { var hv = parseInt(c(i + 1), 16); if (hv > maxH) maxH = hv; }
+            else if (cd === '9' && c(i + 1) === '$HANDSEED') seedAt = i + 3;          // next pair is: 5 / <value>
+        }
+        var seed = seedAt > 0 ? parseInt(c(seedAt), 16) : 0;
+        return { nl: nl, head: L.slice(0, secStart), tail: L.slice(secEnd), ents: ents, byHandle: byHandle, owner: owner,
+                 seedAt: seedAt, nextH: Math.max(maxH + 1, seed || 0) };
+    }
+
+    function serializeModel(m) {
+        var out = m.head.slice(), k;
+        if (m.seedAt > 0) out[m.seedAt] = m.nextH.toString(16).toUpperCase();       // keep the handle counter ahead of the new handles
+        m.ents.forEach(function (e) { if (!e.dead) for (k = 0; k < e.lines.length; k++) out.push(e.lines[k]); });
+        for (k = 0; k < m.tail.length; k++) out.push(m.tail[k]);
+        return out.join(m.nl) + m.nl;
+    }
+
+    function recGet(r, code) { for (var i = 0; i + 1 < r.lines.length; i += 2) if (r.lines[i].trim() === code) return r.lines[i + 1].trim(); return null; }
+    function recSet(r, code, val) { for (var i = 0; i + 1 < r.lines.length; i += 2) if (r.lines[i].trim() === code) { r.lines[i + 1] = val; return true; } return false; }
+    function fnum(v) { return String(Number(v.toFixed(9))); }
+
+    function newRec(m, type, pairs) {
+        var h = (m.nextH++).toString(16).toUpperCase();
+        var lines = ['0', type, '5', h];
+        if (m.owner) lines.push('330', m.owner);
+        lines.push('100', 'AcDbEntity');
+        pairs.forEach(function (q) { lines.push(String(q[0]), String(q[1])); });
+        var rec = { type: type, handle: h, lines: lines, dead: false, sealed: true };
+        m.ents.push(rec); m.byHandle[h] = rec;
+        return h;
+    }
+    // a new entity looks like the one it comes from: same layer, colour, linetype, lineweight
+    function propsFrom(m, fromHandle) {
+        var P = [], r = fromHandle ? m.byHandle[fromHandle] : null;
+        ['8', '6', '62', '370', '420'].forEach(function (cd) { var v = r ? recGet(r, cd) : null; if (v !== null) P.push([cd, v]); });
+        if (!P.some(function (q) { return q[0] === '8'; })) P.unshift(['8', '0']);
+        return P;
+    }
+
+    // a polyline becomes single LINE entities (one per side). Returns the handles, indexed by side number.
+    function explodeRec(m, h) {
+        var r = m.byHandle[h], i, V = [];
+        if (!r || (r.type !== 'LWPOLYLINE' && r.type !== 'POLYLINE')) throw new Error('only polylines can be exploded');
+        var flags = recGet(r, '70'), closed = flags !== null && (parseInt(flags, 10) & 1) === 1;
+        if (r.type === 'LWPOLYLINE') {
+            for (i = 0; i + 1 < r.lines.length; i += 2) {
+                var cd = r.lines[i].trim(), val = r.lines[i + 1].trim();
+                if (cd === '10') V.push({ x: parseFloat(val), y: 0 });
+                else if (cd === '20' && V.length) V[V.length - 1].y = parseFloat(val);
+                else if (cd === '42' && Math.abs(parseFloat(val)) > 1e-12) throw new Error('this polyline has curved sides');
+            }
+        } else {
+            var inV = false, cv = null;
+            for (i = 0; i + 1 < r.lines.length; i += 2) {
+                var c2 = r.lines[i].trim(), v2 = r.lines[i + 1].trim();
+                if (c2 === '0') { inV = (v2 === 'VERTEX'); if (inV) { cv = { x: 0, y: 0 }; V.push(cv); } }
+                else if (inV && c2 === '10') cv.x = parseFloat(v2);
+                else if (inV && c2 === '20') cv.y = parseFloat(v2);
+                else if (inV && c2 === '42' && Math.abs(parseFloat(v2)) > 1e-12) throw new Error('this polyline has curved sides');
+            }
+        }
+        var props = propsFrom(m, h), handles = [];
+        function side(k, a, b) {
+            if (a.x === b.x && a.y === b.y) return;
+            handles[k] = newRec(m, 'LINE', props.concat([['100', 'AcDbLine'], ['10', fnum(a.x)], ['20', fnum(a.y)], ['30', '0.0'],
+                                                         ['11', fnum(b.x)], ['21', fnum(b.y)], ['31', '0.0']]));
+        }
+        for (i = 0; i < V.length - 1; i++) side(i, V[i], V[i + 1]);
+        if (closed && V.length > 2) side(V.length - 1, V[V.length - 1], V[0]);
+        r.dead = true;
+        return handles;
+    }
+
+    // shift an entity by (dx, dy): add it to every point of the entity
+    function moveRec(m, h, dx, dy) {
+        var r = m.byHandle[h], t, i, cd, extra;
+        if (!r) throw new Error('entity ' + h + ' was not found');
+        t = r.type;
+        if (['LINE', 'CIRCLE', 'ARC', 'TEXT', 'MTEXT', 'LWPOLYLINE', 'POLYLINE'].indexOf(t) < 0) throw new Error(t + ' cannot be moved');
+        // LINE has a second point (11/21) and an aligned TEXT has a second alignment point (11/21). For MTEXT, 11/21 is a
+        // DIRECTION and must not be moved. For a POLYLINE only the VERTEX records hold points (its own 10/20 is a dummy point).
+        extra = (t === 'LINE' || t === 'TEXT');
+        var inVertex = (t !== 'POLYLINE');
+        for (i = 0; i + 1 < r.lines.length; i += 2) {
+            cd = r.lines[i].trim();
+            if (t === 'POLYLINE' && cd === '0') inVertex = (r.lines[i + 1].trim() === 'VERTEX');
+            if (!inVertex) continue;
+            if (cd === '10' || (extra && cd === '11')) r.lines[i + 1] = fnum(parseFloat(r.lines[i + 1]) + dx);
+            else if (cd === '20' || (extra && cd === '21')) r.lines[i + 1] = fnum(parseFloat(r.lines[i + 1]) + dy);
+        }
+    }
+
+    // ---------- 2. the low-level operations (the ONLY code that changes the model) ----------
+    function applyOp(m, op) {
+        var r;
+        switch (op.k) {
+            case 'erase':
+                r = m.byHandle[op.h]; if (!r) throw new Error('entity ' + op.h + ' was not found');
+                r.dead = true; return null;
+            case 'setline':
+                r = m.byHandle[op.h]; if (!r || r.type !== 'LINE') throw new Error('line ' + op.h + ' was not found');
+                recSet(r, '10', fnum(op.x1)); recSet(r, '20', fnum(op.y1)); recSet(r, '11', fnum(op.x2)); recSet(r, '21', fnum(op.y2));
+                return null;
+            case 'newline':
+                return newRec(m, 'LINE', propsFrom(m, op.from).concat([['100', 'AcDbLine'], ['10', fnum(op.x1)], ['20', fnum(op.y1)], ['30', '0.0'],
+                                                                         ['11', fnum(op.x2)], ['21', fnum(op.y2)], ['31', '0.0']]));
+            case 'newcircle':
+                return newRec(m, 'CIRCLE', propsFrom(m, op.from).concat([['100', 'AcDbCircle'], ['10', fnum(op.cx)], ['20', fnum(op.cy)], ['30', '0.0'], ['40', fnum(op.r)]]));
+            case 'explode':
+                return explodeRec(m, op.h);
+            case 'move':
+                op.hs.forEach(function (h) { moveRec(m, h, op.dx, op.dy); });
+                return null;
+        }
+        throw new Error('unknown operation ' + op.k);
+    }
+
+    function ensureModel() {
+        if (workModel) return;
+        workModel = parseModel(baseText);
+        actions.forEach(function (batch) { batch.forEach(function (op) { applyOp(workModel, op); }); });     // replay
+    }
+
+    // ---------- 3. run an action, then show the result ----------
+    async function commit(build) {
+        if (busy) return;
+        var batch = [];
+        try {
+            ensureModel();
+            build(function R(op) { batch.push(op); return applyOp(workModel, op); });      // R = record the operation AND apply it
+        } catch (e) {
+            console.error(e); workModel = null;                                              // start clean next time
+            toast('That change could not be made: ' + (e && e.message ? e.message : e));
+            return;
+        }
+        if (!batch.length) return;
+        actions.push(batch);
+        dxfText = serializeModel(workModel);
+        await showWork();
+        saveNow(); updateDownloadButton();
+    }
+
+    // load the current drawing text into the viewer again, keeping the zoom / pan and the hidden layers
+    async function showWork() {
+        busy = true;
+        var url = null;
+        try {
+            var v = view();                                                              // centre (drawing units) and size
+            url = URL.createObjectURL(new Blob([dxfText], { type: 'application/dxf' }));
+            await viewer.Load({ url: url, fonts: [FONT] });
+            extract(viewer.GetDxf());
+            refreshTextAnchors();
+            buildLayerMenu(); applyHidden();
+            var o = viewer.GetOrigin();                                                  // the origin can move when the drawing grows
+            viewer.SetView({ x: v.cx - o.x, y: v.cy - o.y }, 2 * v.halfW);
+            hover = null; sizeOverlay(); schedule();
+        } catch (e) {
+            console.error(e); toast('The drawing could not be refreshed: ' + (e && e.message ? e.message : e));
+        } finally {
+            if (url) URL.revokeObjectURL(url);
+            busy = false;
+        }
+    }
+
+    async function undoLast() {
+        if (busy) return;
+        if (!actions.length) { toast('Nothing to undo.'); return; }
+        actions.pop(); workModel = null;
+        try { if (actions.length) { ensureModel(); dxfText = serializeModel(workModel); } else dxfText = baseText; }
+        catch (e) { actions = []; workModel = null; dxfText = baseText; }
+        await showWork(); saveNow(); updateDownloadButton();
+    }
+    async function resetDrawing() {
+        if (busy || !actions.length) return;
+        actions = []; workModel = null; dxfText = baseText;
+        await showWork(); saveNow(); updateDownloadButton();
+    }
+
+    // ---------- geometry ----------
+    function segLen(s) { return Math.hypot(s.x2 - s.x1, s.y2 - s.y1); }
+    // position of the point nearest to w along segment s: 0 = start, 1 = end
+    function tOf(s, w) {
+        var dx = s.x2 - s.x1, dy = s.y2 - s.y1, l2 = dx * dx + dy * dy;
+        return l2 ? Math.max(0, Math.min(1, ((w.x - s.x1) * dx + (w.y - s.y1) * dy) / l2)) : 0;
+    }
+    function pointAt(s, t) { return { x: s.x1 + t * (s.x2 - s.x1), y: s.y1 + t * (s.y2 - s.y1) }; }
+
+    // where do the lines a (p + t*r) and b (q + u*s) meet? t and u are positions along each (0..1 = inside the segment)
+    function lineLine(a, b) {
+        var rx = a.x2 - a.x1, ry = a.y2 - a.y1, sx = b.x2 - b.x1, sy = b.y2 - b.y1;
+        var den = rx * sy - ry * sx;
+        if (Math.abs(den) < 1e-12 * ((Math.hypot(rx, ry) * Math.hypot(sx, sy)) || 1)) return null;     // parallel
+        var qx = b.x1 - a.x1, qy = b.y1 - a.y1;
+        return { t: (qx * sy - qy * sx) / den, u: (qx * ry - qy * rx) / den };
+    }
+    // positions t along line a where it meets circle / arc c
+    function lineCircle(a, c) {
+        var dx = a.x2 - a.x1, dy = a.y2 - a.y1, fx = a.x1 - c.cx, fy = a.y1 - c.cy;
+        var A = dx * dx + dy * dy, B = 2 * (fx * dx + fy * dy), C = fx * fx + fy * fy - c.r * c.r;
+        if (!A) return [];
+        var D = B * B - 4 * A * C;
+        if (D < 0) return [];
+        var q = Math.sqrt(D), ts = D === 0 ? [-B / (2 * A)] : [(-B - q) / (2 * A), (-B + q) / (2 * A)];
+        return ts.filter(function (t) {
+            if (!c.arc) return true;
+            return angleInArc(Math.atan2(a.y1 + t * dy - c.cy, a.x1 + t * dx - c.cx), c.a0, c.a1);
+        });
+    }
+
+    // Trim: the cutting edges are all other visible lines, polyline sides, circles and arcs.
+    // The part of line S between the two crossings nearest to the click is removed (or up to the end, if there is only one crossing).
+    function trimPlan(S, tc) {
+        var ts = [];
+        geo.segs.forEach(function (o) {
+            if (o === S || hidden[o.layer]) return;
+            var r = lineLine(S, o);
+            if (r && r.t > -EPS && r.t < 1 + EPS && r.u > -EPS && r.u < 1 + EPS) ts.push(Math.max(0, Math.min(1, r.t)));
+        });
+        geo.circs.forEach(function (c) {
+            if (hidden[c.layer]) return;
+            lineCircle(S, c).forEach(function (t) { if (t > -EPS && t < 1 + EPS) ts.push(Math.max(0, Math.min(1, t))); });
+        });
+        var lows = ts.filter(function (t) { return t < tc - EPS; }).sort(function (a, b) { return a - b; });
+        var highs = ts.filter(function (t) { return t > tc + EPS; }).sort(function (a, b) { return a - b; });
+        if (!lows.length && !highs.length) return null;                                  // nothing crosses this line
+        var lo = lows.length ? lows[lows.length - 1] : 0, hi = highs.length ? highs[0] : 1, pieces = [];
+        if (lows.length && lo > EPS) pieces.push([0, lo]);                               // what stays at the start ...
+        if (highs.length && hi < 1 - EPS) pieces.push([hi, 1]);                          // ... and at the end
+        return { lo: lo, hi: hi, pieces: pieces };
+    }
+
+    // Extend: the end of S nearest to the click grows along its own direction until it meets the next line, side or circle.
+    function extendPlan(S, w) {
+        var atEnd = tOf(S, w) >= 0.5;
+        var P = atEnd ? { x: S.x2, y: S.y2 } : { x: S.x1, y: S.y1 };
+        var dx = atEnd ? S.x2 - S.x1 : S.x1 - S.x2, dy = atEnd ? S.y2 - S.y1 : S.y1 - S.y2;
+        var R = { x1: P.x, y1: P.y, x2: P.x + dx, y2: P.y + dy }, best = Infinity;
+        geo.segs.forEach(function (o) {
+            if (o === S || hidden[o.layer]) return;
+            var r = lineLine(R, o);
+            if (r && r.t > EPS && r.u > -EPS && r.u < 1 + EPS && r.t < best) best = r.t;
+        });
+        geo.circs.forEach(function (c) {
+            if (hidden[c.layer]) return;
+            lineCircle(R, c).forEach(function (t) { if (t > EPS && t < best) best = t; });
+        });
+        if (!isFinite(best)) return null;
+        return { atEnd: atEnd, from: P, to: { x: P.x + dx * best, y: P.y + dy * best } };
+    }
+
+    function orthoEnd(a, p) {                                   // Shift held: only horizontal or vertical
+        if (!shiftDown) return p;
+        return Math.abs(p.x - a.x) >= Math.abs(p.y - a.y) ? { x: p.x, y: a.y, type: 'free' } : { x: a.x, y: p.y, type: 'free' };
+    }
+
+    // the entity under the cursor: a line / polyline side ({s}) or a circle / arc ({c}), whichever is nearer
+    function pickEntity(px, py) {
+        var s = pickSeg(px, py), c = pickCircle(px, py);
+        if (s && c) {
+            var w = pxToWorld(px, py);
+            return distToSeg(w.x, w.y, s) <= Math.abs(Math.hypot(w.x - c.cx, w.y - c.cy) - c.r) ? { s: s } : { c: c };
+        }
+        return s ? { s: s } : c ? { c: c } : null;
+    }
+
+    // ---------- the tools (each one = one action) ----------
+    // a polyline side is a line only after the polyline is exploded: this does it inside the same action
+    function lineHandle(R, S) {
+        if (S.k === 'LINE') return S.h;
+        var handles = R({ k: 'explode', h: S.h });
+        if (!handles[S.i]) throw new Error('that side could not be found');
+        return handles[S.i];
+    }
+
+    function actDrawLine(a, b) { commit(function (R) { R({ k: 'newline', x1: a.x, y1: a.y, x2: b.x, y2: b.y, from: null }); }); }
+    function actDrawCircle(c, r) { commit(function (R) { R({ k: 'newcircle', cx: c.x, cy: c.y, r: r, from: null }); }); }
+
+    function actErase(hit) {
+        var h = hit.s ? hit.s.h : hit.c.h;
+        if (!h) { toast('This object cannot be changed (it has no handle in the file).'); return; }
+        var many = hit.s && hit.s.k !== 'LINE' ? geo.segs.filter(function (q) { return q.h === h; }).length : 1;
+        commit(function (R) { R({ k: 'erase', h: h }); });
+        if (many > 1) toast('The whole polyline (' + many + ' sides) was erased. Use Explode first to erase just one side.');
+    }
+
+    function actExplode(S) {
+        if (!S.h) { toast('This object cannot be changed (it has no handle in the file).'); return; }
+        if (S.k === 'LINE') { toast('That is already a single line.'); return; }
+        commit(function (R) { R({ k: 'explode', h: S.h }); });
+    }
+
+    function actTrim(S, w) {
+        if (!S.h) { toast('This object cannot be changed (it has no handle in the file).'); return; }
+        var plan = trimPlan(S, tOf(S, w));
+        if (!plan) { toast('No other line or circle crosses here, so there is nothing to trim to.'); return; }
+        commit(function (R) {
+            var h = lineHandle(R, S);
+            if (!plan.pieces.length) { R({ k: 'erase', h: h }); return; }
+            var a0 = pointAt(S, plan.pieces[0][0]), a1 = pointAt(S, plan.pieces[0][1]);
+            R({ k: 'setline', h: h, x1: a0.x, y1: a0.y, x2: a1.x, y2: a1.y });
+            if (plan.pieces.length > 1) {                                                // the click was in the middle: the line splits in two
+                var b0 = pointAt(S, plan.pieces[1][0]), b1 = pointAt(S, plan.pieces[1][1]);
+                R({ k: 'newline', x1: b0.x, y1: b0.y, x2: b1.x, y2: b1.y, from: h });
+            }
+        });
+    }
+
+    function actExtend(S, w) {
+        if (!S.h) { toast('This object cannot be changed (it has no handle in the file).'); return; }
+        var plan = extendPlan(S, w);
+        if (!plan) { toast('Nothing to extend to in that direction.'); return; }
+        commit(function (R) {
+            var h = lineHandle(R, S);
+            if (plan.atEnd) R({ k: 'setline', h: h, x1: S.x1, y1: S.y1, x2: plan.to.x, y2: plan.to.y });
+            else R({ k: 'setline', h: h, x1: plan.to.x, y1: plan.to.y, x2: S.x2, y2: S.y2 });
+        });
+    }
+
+
+    // ---------- MOVE: select objects, pick a base point, pick the new place ----------
+    var mv = { sel: {}, phase: 'select', base: null, box: null };       // sel: handle -> true
+    function resetMove() { mv = { sel: {}, phase: 'select', base: null, box: null }; }
+    function hasSel() { return Object.keys(mv.sel).length > 0; }
+
+    function actMove(hs, dx, dy) { commit(function (R) { R({ k: 'move', hs: hs, dx: dx, dy: dy }); }); }
+
+    // the object under the cursor: a line / polyline / circle / arc, or a text of the drawing
+    function pickMoveTarget(px, py) {
+        var e = pickEntity(px, py);
+        if (e) return { h: (e.s ? e.s.h : e.c.h) || '', s: e.s, c: e.c };
+        var w = pxToWorld(px, py), tol = 4 / pxPerUnit(), best = null, bestArea = Infinity;
+        geo.texts.forEach(function (d) {
+            var b = d.box;
+            if (hidden[d.layer] || w.x < b.x0 - tol || w.x > b.x1 + tol || w.y < b.yb - tol || w.y > b.yt + tol) return;
+            var area = (b.x1 - b.x0) * (b.yt - b.yb);
+            if (area < bestArea) { bestArea = area; best = d; }
+        });
+        return best ? { h: best.handle || '', d: best } : null;
+    }
+
+    // points along a circle / arc, to test it against a selection box
+    function circlePoints(c) {
+        var pts = [], n = c.arc ? 24 : 48, a0 = c.arc ? c.a0 : 0, a1 = c.arc ? c.a1 : 2 * Math.PI;
+        if (c.arc && a1 <= a0) a1 += 2 * Math.PI;
+        for (var i = 0; i <= n; i++) { var a = a0 + (a1 - a0) * i / n; pts.push({ x: c.cx + c.r * Math.cos(a), y: c.cy + c.r * Math.sin(a) }); }
+        return pts;
+    }
+    function inRect(p, r) { return p.x >= r.x0 && p.x <= r.x1 && p.y >= r.yb && p.y <= r.yt; }
+    function segCrossesRect(s, r) {
+        if (inRect({ x: s.x1, y: s.y1 }, r) || inRect({ x: s.x2, y: s.y2 }, r)) return true;
+        var edges = [[r.x0, r.yb, r.x1, r.yb], [r.x1, r.yb, r.x1, r.yt], [r.x1, r.yt, r.x0, r.yt], [r.x0, r.yt, r.x0, r.yb]];
+        return edges.some(function (e) {
+            var q = lineLine(s, { x1: e[0], y1: e[1], x2: e[2], y2: e[3] });
+            return q && q.t >= 0 && q.t <= 1 && q.u >= 0 && q.u <= 1;
+        });
+    }
+    // window (box dragged left -> right): objects completely inside.  crossing (right -> left): objects inside OR touching the box.
+    function boxSelect(r, crossing) {
+        var found = {}, byH = {};
+        geo.segs.forEach(function (s) { if (s.h && !hidden[s.layer]) (byH[s.h] = byH[s.h] || []).push(s); });
+        Object.keys(byH).forEach(function (h) {
+            var arr = byH[h];
+            if (crossing ? arr.some(function (s) { return segCrossesRect(s, r); })
+                         : arr.every(function (s) { return inRect({ x: s.x1, y: s.y1 }, r) && inRect({ x: s.x2, y: s.y2 }, r); })) found[h] = true;
+        });
+        geo.circs.forEach(function (c) {
+            if (!c.h || hidden[c.layer]) return;
+            var pts = circlePoints(c), ok;
+            if (crossing) {
+                ok = pts.some(function (q) { return inRect(q, r); });
+                for (var i = 0; !ok && i < pts.length - 1; i++) ok = segCrossesRect({ x1: pts[i].x, y1: pts[i].y, x2: pts[i + 1].x, y2: pts[i + 1].y }, r);
+            } else ok = pts.every(function (q) { return inRect(q, r); });
+            if (ok) found[c.h] = true;
+        });
+        geo.texts.forEach(function (d) {
+            if (!d.handle || hidden[d.layer]) return;
+            var b = d.box;
+            var inside = b.x0 >= r.x0 && b.x1 <= r.x1 && b.yb >= r.yb && b.yt <= r.yt;
+            var touch = b.x1 >= r.x0 && b.x0 <= r.x1 && b.yt >= r.yb && b.yb <= r.yt;
+            if (crossing ? touch : inside) found[d.handle] = true;
+        });
+        return found;
+    }
+    function selectAll() {
+        var all = boxSelect({ x0: -Infinity, x1: Infinity, yb: -Infinity, yt: Infinity }, false);
+        Object.keys(all).forEach(function (h) { mv.sel[h] = true; });
+        updateHint(); schedule();
+    }
+    function finishBox() {
+        var b = mv.box; mv.box = null;
+        if (!b || Math.abs(b.x2 - b.x1) + Math.abs(b.y2 - b.y1) < 5) { schedule(); return; }
+        var a = pxToWorld(b.x1, b.y1), c = pxToWorld(b.x2, b.y2);
+        var found = boxSelect({ x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), yb: Math.min(a.y, c.y), yt: Math.max(a.y, c.y) }, b.x2 < b.x1);
+        Object.keys(found).forEach(function (h) { mv.sel[h] = true; });
+        updateHint(); schedule();
+    }
+    function goBase() { if (hasSel()) { mv.phase = 'base'; updateHint(); schedule(); } }
+
+    // drawing of the selection, its ghost copy at the new place, and the selection box
+    function strokeSelection(dx, dy, color, width, dash) {
+        ctx.beginPath();
+        geo.segs.forEach(function (s) {
+            if (!mv.sel[s.h]) return;
+            var a = worldToPx(s.x1 + dx, s.y1 + dy), b = worldToPx(s.x2 + dx, s.y2 + dy);
+            ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        });
+        geo.circs.forEach(function (c) {
+            if (!mv.sel[c.h]) return;
+            var p = worldToPx(c.cx + dx, c.cy + dy), R = c.r * pxPerUnit();
+            if (c.arc) { ctx.moveTo(p.x + R * Math.cos(-c.a0), p.y + R * Math.sin(-c.a0)); ctx.arc(p.x, p.y, R, -c.a0, -c.a1, true); }
+            else { ctx.moveTo(p.x + R, p.y); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); }
+        });
+        geo.texts.forEach(function (d) {
+            if (!mv.sel[d.handle]) return;
+            var a = worldToPx(d.box.x0 + dx, d.box.yt + dy), b = worldToPx(d.box.x1 + dx, d.box.yb + dy);
+            ctx.rect(a.x - 2, a.y - 2, b.x - a.x + 4, b.y - a.y + 4);
+        });
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+    }
+    function drawMoveLayer() {
+        if (mode !== 'cmove') return;
+        if (hasSel()) {
+            strokeSelection(0, 0, TEAL, 2.6);
+            if (mv.phase === 'dest' && hover && hover.p && mv.base) {
+                var dx = hover.p.x - mv.base.x, dy = hover.p.y - mv.base.y;
+                strokeSelection(dx, dy, TEAL, 1.6, [6, 4]);
+                var pa = worldToPx(mv.base.x, mv.base.y), pb = worldToPx(hover.p.x, hover.p.y);
+                line(pa, pb, TEAL, 1, [3, 3]); marker(pa, mv.base.type, TEAL); marker(pb, hover.p.type, hover.p.type === 'free' ? '#888' : AMBER);
+                label(len(Math.hypot(dx, dy)) + ' ' + UNIT + '   dX ' + len(dx) + '  dY ' + len(dy), (pa.x + pb.x) / 2, (pa.y + pb.y) / 2 - 16, TEAL);
+            } else if (mv.phase === 'base' && hover && hover.p) {
+                marker(worldToPx(hover.p.x, hover.p.y), hover.p.type, hover.p.type === 'free' ? '#888' : AMBER);
+            }
+        }
+        if (mv.box) {                                                            // blue solid = window, green dashed = crossing
+            var b = mv.box, crossing = b.x2 < b.x1, col = crossing ? '#16a34a' : BLUE;
+            ctx.fillStyle = crossing ? 'rgba(22,163,74,.08)' : 'rgba(37,99,235,.08)';
+            ctx.fillRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1);
+            ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash(crossing ? [5, 4] : []);
+            ctx.strokeRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1); ctx.setLineDash([]);
+        }
+    }
+    function highlightHandle(h, color) {
+        geo.segs.forEach(function (q) { if (q.h === h && !hidden[q.layer]) strokeSeg(q, color, 2.5); });
+        geo.circs.forEach(function (c) { if (c.h === h && !hidden[c.layer]) strokeCircle(c, color, 2.5); });
+        geo.texts.forEach(function (d) { if (d.handle === h) strokeBox(d.box, color); });
+    }
+
+    // a text that was changed in the panel follows its original when that is moved: take its place from the drawing again
+    function refreshTextAnchors() {
+        texts.forEach(function (t) {
+            if (t.src < 0) return;
+            var d = geo.texts[t.src];
+            if (d) { t.x = d.x; t.y = d.y; t.cover = padBox(d.box, d.h); }
+        });
+    }
+
+    // ---------- drawing the live feedback of the tools ----------
+    function highlightEntity(hv, color) {
+        if (hv.c) { strokeCircle(hv.c, color, 2.5); return; }
+        var h = hv.s.h;
+        if (!h) { strokeSeg(hv.s, color, 2.5); return; }
+        geo.segs.forEach(function (q) { if (q.h === h && !hidden[q.layer]) strokeSeg(q, color, 2.5); });
+    }
+    function drawCadLive() {
+        var hp;
+        if (mode === 'cline') {
+            hp = worldToPx(hover.p.x, hover.p.y);
+            if (pending) {
+                var pa = worldToPx(pending.a.x, pending.a.y);
+                line(pa, hp, TEAL, 1.4, [6, 4]); marker(pa, pending.a.type, TEAL);
+                label(len(Math.hypot(hover.p.x - pending.a.x, hover.p.y - pending.a.y)) + ' ' + UNIT, (pa.x + hp.x) / 2, (pa.y + hp.y) / 2 - 16, TEAL);
+            }
+            marker(hp, hover.p.type, hover.p.type === 'free' ? '#888' : AMBER);
+        } else if (mode === 'ccirc') {
+            hp = worldToPx(hover.p.x, hover.p.y);
+            if (pending) {
+                var pc = worldToPx(pending.a.x, pending.a.y), rr = Math.hypot(hover.p.x - pending.a.x, hover.p.y - pending.a.y);
+                ctx.beginPath(); ctx.arc(pc.x, pc.y, rr * pxPerUnit(), 0, Math.PI * 2);
+                ctx.strokeStyle = TEAL; ctx.lineWidth = 1.4; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+                marker(pc, pending.a.type, TEAL); line(pc, hp, TEAL, 1, [3, 3]);
+                label('R ' + len(rr) + ' ' + UNIT, (pc.x + hp.x) / 2, (pc.y + hp.y) / 2 - 16, TEAL);
+            }
+            marker(hp, hover.p.type, hover.p.type === 'free' ? '#888' : AMBER);
+        } else if (mode === 'cmove') {
+            if (hover.kind === 'mv' && !mv.sel[hover.h]) highlightHandle(hover.h, AMBER);
+        } else if (mode === 'cerase' || mode === 'cexp') {
+            if (hover.kind === 'ent') highlightEntity(hover, RED);
+        } else if (mode === 'ctrim') {
+            if (hover.kind !== 'ent') return;
+            if (hover.c) { strokeCircle(hover.c, '#999', 2); return; }
+            strokeSeg(hover.s, '#999', 2);
+            if (hover.plan) {                                                          // the part that will be removed
+                var a = worldToPx(pointAt(hover.s, hover.plan.lo).x, pointAt(hover.s, hover.plan.lo).y);
+                var b = worldToPx(pointAt(hover.s, hover.plan.hi).x, pointAt(hover.s, hover.plan.hi).y);
+                line(a, b, RED, 4); marker(a, 'free', RED); marker(b, 'free', RED);
+            }
+        } else if (mode === 'cext') {
+            if (hover.kind === 'ent' && hover.s) {
+                strokeSeg(hover.s, '#999', 2);
+                if (hover.plan) {
+                    var f = worldToPx(hover.plan.from.x, hover.plan.from.y), t2 = worldToPx(hover.plan.to.x, hover.plan.to.y);
+                    line(f, t2, TEAL, 3, [6, 4]); marker(t2, 'free', TEAL);
+                }
+            }
+        }
+    }
+
+    var TEXT_MODE_NAMES = { tadd: 'Add', tedit: 'Edit', tdel: 'Delete' };
+    function isTextMode(m) { return m === 'tadd' || m === 'tedit' || m === 'tdel'; }
+    function updateTextButton() { updateModeButtons(); }
+
+    // one place for the labels of the four tool menus: the menu that owns the active tool shows its name
+    var MODE_INFO = {
+        dist: ['m', 'Distance'], circ: ['m', 'Diameter / Radius'], ang: ['m', 'Angle'],
+        tadd: ['t', 'Add'], tedit: ['t', 'Edit'], tdel: ['t', 'Delete'],
+        cline: ['d', 'Line'], ccirc: ['d', 'Circle'],
+        cmove: ['x', 'Move'], ctrim: ['x', 'Trim'], cext: ['x', 'Extend'], cerase: ['x', 'Erase'], cexp: ['x', 'Explode']
+    };
+    function updateModeButtons() {
+        [['m', $measureBtn, 'Measure'], ['t', $textBtn, 'Text'], ['d', $drawBtn, 'Draw'], ['x', $modBtn, 'Modify']].forEach(function (g) {
+            var info = mode ? MODE_INFO[mode] : null, on = !!info && info[0] === g[0];
+            g[1].textContent = (on ? g[2] + ': ' + info[1] : g[2]) + ' \u25BE';
+            g[1].classList.toggle('on', on);
+        });
+    }
+
+    /* =====================================================================================
+       DROPDOWN MENUS: Measure and Layers
+       ===================================================================================== */
+
+    var MODE_NAMES = { dist: 'Distance', circ: 'Diameter / Radius', ang: 'Angle' };
+
+    function updateMeasureButton() { updateModeButtons(); }
+
+    function closeMenus() {
+        Array.prototype.forEach.call(document.querySelectorAll('.ddmenu.open'), function (m) { m.classList.remove('open'); });
+    }
+    function toggleMenu(menu) {
+        var wasOpen = menu.classList.contains('open');
+        closeMenus();
+        if (!wasOpen) menu.classList.add('open');
+    }
+
+    // ---------- layers ----------
+    function hexOf(n) { return '#' + ('000000' + (n >>> 0).toString(16)).slice(-6); }
+
+    function updateLayersButton() {
+        var n = Object.keys(hidden).length;
+        $layersBtn.textContent = 'Layers' + (n ? ' (' + n + ' hidden)' : '') + ' \u25BE';
+        $layersBtn.classList.toggle('flag', n > 0);
+    }
+
+    function setLayer(name, show) {
+        if (show) delete hidden[name]; else hidden[name] = true;
+        viewer.ShowLayer(name, show);
+        updateLayersButton(); schedule(); saveSoon();
+    }
+
+    function setAllLayers(show) {
+        Array.from(viewer.GetLayers(true)).forEach(function (l) {
+            if (show) delete hidden[l.name]; else hidden[l.name] = true;
+            viewer.ShowLayer(l.name, show);
+        });
+        buildLayerMenu(); schedule(); saveSoon();
+    }
+
+    // re-hide what the saved state says was hidden (the viewer shows every layer after a load)
+    function applyHidden() {
+        Object.keys(hidden).forEach(function (n) { viewer.ShowLayer(n, false); });
+    }
+
+    function buildLayerMenu() {
+        var menu = $layersMenu;
+        menu.textContent = '';
+        var layers = Array.from(viewer.GetLayers(true));      // only layers that really contain something
+
+        if (!layers.length) {
+            var none = document.createElement('div'); none.className = 'lnone'; none.textContent = 'This drawing has no layers.';
+            menu.appendChild(none); updateLayersButton(); return;
+        }
+
+        var head = document.createElement('div'); head.className = 'lhead';
+        var all = document.createElement('a'); all.textContent = 'Show all'; all.addEventListener('click', function () { setAllLayers(true); });
+        var none2 = document.createElement('a'); none2.textContent = 'Hide all'; none2.addEventListener('click', function () { setAllLayers(false); });
+        head.appendChild(all); head.appendChild(none2);
+        menu.appendChild(head);
+
+        var box = document.createElement('div'); box.className = 'llist';
+        layers.forEach(function (l) {
+            var row = document.createElement('label'); row.className = 'lrow';
+
+            var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !hidden[l.name];
+            cb.addEventListener('change', function () { setLayer(l.name, cb.checked); });
+
+            var sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = hexOf(l.color);
+            var nm = document.createElement('span'); nm.className = 'ln'; nm.textContent = l.displayName || l.name; nm.title = l.name;
+            var ct = document.createElement('span'); ct.className = 'lc'; ct.textContent = layerCounts[l.name] ? String(layerCounts[l.name]) : '';
+
+            row.appendChild(cb); row.appendChild(sw); row.appendChild(nm); row.appendChild(ct);
+            box.appendChild(row);
+        });
+        menu.appendChild(box);
+        updateLayersButton();
+    }
+
+    function canvasPos(e) {
+        var r = viewer.GetCanvas().getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    function addMeasure(m) { m.text = describe(m); list.push(m); updateReadout(); saveNow(); }
+
+    function onClick(px, py) {
+        if (mode === 'dist') {
+            var p = snapAt(px, py);
+            if (!pending) pending = { a: p };
+            else { addMeasure({ type: 'dist', a: pending.a, b: p }); pending = null; }
+        } else if (mode === 'circ') {
+            var c = pickCircle(px, py);
+            if (c) addMeasure({ type: 'circ', c: c, at: pxToWorld(px, py) });
+        } else if (mode === 'ang') {
+            var s = pickSeg(px, py);
+            if (!s) return;
+            var w = pxToWorld(px, py);
+            if (!pending) pending = { s: s, c: w };
+            else if (s !== pending.s) {
+                addMeasure({ type: 'ang', s1: pending.s, s2: s, res: computeAngle(pending.s, pending.c, s, w) });
+                pending = null;
+            }
+        } else if (mode === 'cline') {
+            if (busy) return;
+            var lp = snapAt(px, py);
+            if (pending) lp = orthoEnd(pending.a, lp);
+            if (!pending) pending = { a: lp };
+            else { var la = pending.a; if (la.x !== lp.x || la.y !== lp.y) actDrawLine(la, lp); pending = { a: lp }; }   // carry on from the last point
+        } else if (mode === 'ccirc') {
+            if (busy) return;
+            var cp = snapAt(px, py);
+            if (!pending) pending = { a: cp };
+            else { var cr = Math.hypot(cp.x - pending.a.x, cp.y - pending.a.y); if (cr > 1e-9) actDrawCircle(pending.a, cr); pending = null; }
+        } else if (mode === 'cmove') {
+            if (busy) return;
+            if (mv.phase === 'select') {
+                var mt = pickMoveTarget(px, py);
+                if (!mt) return;
+                if (!mt.h) { toast('This object cannot be moved (it has no handle in the file).'); return; }
+                if (mv.sel[mt.h]) delete mv.sel[mt.h]; else mv.sel[mt.h] = true;
+            } else if (mv.phase === 'base') {
+                mv.base = snapAt(px, py); mv.phase = 'dest';
+            } else {
+                var md = orthoEnd(mv.base, snapAt(px, py)), mdx = md.x - mv.base.x, mdy = md.y - mv.base.y;
+                if (mdx || mdy) actMove(Object.keys(mv.sel), mdx, mdy);
+                resetMove();
+            }
+        } else if (mode === 'cerase' || mode === 'cexp' || mode === 'ctrim' || mode === 'cext') {
+            if (busy) return;
+            var eh = pickEntity(px, py);
+            if (!eh) return;
+            if (mode === 'cerase') actErase(eh);
+            else if (!eh.s) toast('This tool works on lines and polylines. Circles and arcs can only act as cutting edges.');
+            else if (mode === 'cexp') actExplode(eh.s);
+            else if (mode === 'ctrim') actTrim(eh.s, pxToWorld(px, py));
+            else actExtend(eh.s, pxToWorld(px, py));
+        } else if (mode === 'tadd') {
+            addText(px, py);
+        } else if (mode === 'tedit' || mode === 'tdel') {
+            var hit = pickText(px, py);
+            if (!hit) return;
+            if (hit.d && hit.d.locked) { toast('This text cannot be changed in the example: ' + hit.d.locked + '.'); return; }
+            if (mode === 'tdel') deleteText(hit); else editText(hit, px, py);
+        }
+        updateHint(); onMove(px, py);
+    }
+
+    function onMove(px, py) {
+        lastPx = px; lastPy = py;
+        if (mode === 'dist') hover = { p: snapAt(px, py) };
+        else if (mode === 'circ') { var c = pickCircle(px, py); hover = c ? { kind: 'circ', c: c } : null; }
+        else if (mode === 'ang')  { var s = pickSeg(px, py);    hover = s ? { kind: 'seg',  s: s } : null; }
+        else if (mode === 'tedit' || mode === 'tdel') { var th = pickText(px, py); hover = th ? { kind: 'text', u: th.u, d: th.d } : null; }
+        else if (mode === 'cline') { var mp = snapAt(px, py); hover = { p: pending ? orthoEnd(pending.a, mp) : mp }; }
+        else if (mode === 'cmove') {
+            if (mv.phase === 'select') { var mh = pickMoveTarget(px, py); hover = mh && mh.h ? { kind: 'mv', h: mh.h } : null; }
+            else { var mq = snapAt(px, py); hover = { p: (mv.phase === 'dest' && mv.base) ? orthoEnd(mv.base, mq) : mq }; }
+        }
+        else if (mode === 'ccirc') hover = { p: snapAt(px, py) };
+        else if (mode === 'cerase' || mode === 'cexp' || mode === 'ctrim' || mode === 'cext') {
+            var me = pickEntity(px, py);
+            if (!me) hover = null;
+            else {
+                hover = { kind: 'ent', s: me.s, c: me.c };
+                if (me.s && mode === 'ctrim') hover.plan = trimPlan(me.s, tOf(me.s, pxToWorld(px, py)));
+                if (me.s && mode === 'cext') hover.plan = extendPlan(me.s, pxToWorld(px, py));
+            }
+        }
+        schedule();
+    }
+
+    function bindMeasure() {
+        var cv = viewer.GetCanvas(), down = null;
+
+        // a click counts only if the pointer barely moved - left-drag is "pan" in the viewer and must keep working
+        cv.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, b: e.button }; });
+        cv.addEventListener('pointerup', function (e) {
+            if (!down || !mode || down.b !== 0) { down = null; return; }
+            var moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
+            down = null;
+            if (moved < 5) { var p = canvasPos(e); onClick(p.x, p.y); }
+        });
+        cv.addEventListener('pointermove', function (e) {
+            if (!mode || e.buttons) return;
+            var p = canvasPos(e); onMove(p.x, p.y);
+        });
+        cv.addEventListener('pointerleave', function () { hover = null; schedule(); });
+
+        viewer.Subscribe('viewChanged', function () { schedule(); saveSoon(); });
+        viewer.Subscribe('resized', sizeOverlay);
+
+        Array.prototype.forEach.call($mtools.querySelectorAll('button[data-mode]'), function (b) {
+            b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
+        });
+        document.getElementById('mclear').addEventListener('click', function () {
+            list = []; pending = null; updateReadout(); updateHint(); schedule(); saveNow();
+        });
+
+        // dropdowns: Measure closes after a choice, Layers stays open so several layers can be switched in one go
+        $measureBtn.addEventListener('click', function () { toggleMenu(document.querySelector('#ddMeasure .ddmenu')); });
+        $layersBtn.addEventListener('click', function () { toggleMenu($layersMenu); });
+        $textBtn.addEventListener('click', function () { toggleMenu(document.querySelector('#ddText .ddmenu')); });
+        $drawBtn.addEventListener('click', function () { toggleMenu(document.querySelector('#ddDraw .ddmenu')); });
+        $modBtn.addEventListener('click', function () { toggleMenu(document.querySelector('#ddModify .ddmenu')); });
+        document.getElementById('cundo').addEventListener('click', undoLast);
+        document.getElementById('creset').addEventListener('click', resetDrawing);
+        // Shift = straight lines: follow the key, and redraw the line preview at once
+        document.addEventListener('keydown', function (e) { if (e.key === 'Shift' && !shiftDown) { shiftDown = true; if (mode === 'cline') onMove(lastPx, lastPy); } });
+        document.addEventListener('keyup', function (e) { if (e.key === 'Shift') { shiftDown = false; if (mode === 'cline') onMove(lastPx, lastPy); } });
+        document.getElementById('tclear').addEventListener('click', function () { texts = []; closeEditor(); textsChanged(); });
+        document.getElementById('tedOk').addEventListener('click', function () { if (editorOk) editorOk(); });
+        document.getElementById('tedCancel').addEventListener('click', closeEditor);
+        $ted.addEventListener('keydown', function (e) { if (e.key === 'Enter' && editorOk) { e.preventDefault(); editorOk(); } });
+        Array.prototype.forEach.call(document.querySelectorAll('#ddMeasure .item, #ddText .item, #ddDraw .item, #ddModify .item'), function (b) { b.addEventListener('click', closeMenus); });
+        document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.dd')) closeMenus(); });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            if ($ted.style.display === 'block') { closeEditor(); return; }
+            if (document.querySelector('.ddmenu.open')) { closeMenus(); return; }
+            if (mode === 'cmove' && (mv.phase !== 'select' || hasSel())) {            // step back: destination -> base -> selection -> tool off
+                if (mv.phase !== 'select') { mv.phase = 'select'; mv.base = null; } else mv.sel = {};
+                updateHint(); schedule(); return;
+            }
+            if (pending) { pending = null; updateHint(); schedule(); }
+            else if (mode) setMode(mode);
+        });
+
+        // Move: Enter continues after the selection, Ctrl+A selects everything
+        document.addEventListener('keydown', function (e) {
+            if (mode !== 'cmove' || $ted.style.display === 'block') return;
+            if (e.key === 'Enter' && mv.phase === 'select') { e.preventDefault(); goBase(); }
+            else if ((e.key === 'a' || e.key === 'A') && (e.ctrlKey || e.metaKey) && mv.phase === 'select') { e.preventDefault(); selectAll(); }
+        });
+        $movNext.addEventListener('click', goBase);
+        // Move: Shift+drag draws a selection box. The listeners are on the document (capture phase) so they run BEFORE the
+        // viewer's own pan handling, which must not start for this drag.
+        document.addEventListener('pointerdown', function (e) {
+            if (mode !== 'cmove' || mv.phase !== 'select' || !e.shiftKey || e.button !== 0 || e.target !== cv || busy) return;
+            e.stopImmediatePropagation(); e.preventDefault();
+            var p0 = canvasPos(e); mv.box = { x1: p0.x, y1: p0.y, x2: p0.x, y2: p0.y };
+            try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not needed */ }
+        }, true);
+        document.addEventListener('pointermove', function (e) {
+            if (!mv.box) return;
+            var p1 = canvasPos(e); mv.box.x2 = p1.x; mv.box.y2 = p1.y; schedule();
+        }, true);
+        document.addEventListener('pointerup', function () { if (mv.box) finishBox(); }, true);
+
+        guardedResize();
+        sizeOverlay();
+    }
+
+    /* =====================================================================================
+       KEEPING THE VIEW WHEN THE TAB IS HIDDEN
+       The panel hides this page's iframe (display:none) when you switch to the 3D tab. A hidden iframe has a 0 x 0
+       box, and the viewer's own auto-resize would then collapse its camera to nothing - the drawing is gone when the tab
+       is shown again. So: no auto-resize; resize only to real sizes, and ignore 0 x 0.
+       ===================================================================================== */
+
+    function waitForSize(el) {
+        return new Promise(function (resolve) {
+            if (el.clientWidth > 1 && el.clientHeight > 1) { resolve(); return; }
+            var ro = new ResizeObserver(function () {
+                if (el.clientWidth > 1 && el.clientHeight > 1) { ro.disconnect(); resolve(); }
+            });
+            ro.observe(el);
+        });
+    }
+
+    function guardedResize() {
+        var el = document.getElementById('host');
+        lastW = el.clientWidth; lastH = el.clientHeight;
+        new ResizeObserver(function (entries) {
+            var r = entries[0].contentRect, w = Math.floor(r.width), h = Math.floor(r.height);
+            if (w < 2 || h < 2) return;                     // hidden: keep the camera exactly as it is
+            if (w !== lastW || h !== lastH) {
+                lastW = w; lastH = h;
+                viewer.SetSize(w, h);                       // keeps the view centre and zoom
+            }
+            viewer.Render();                                // visible again: paint once more, a WebGL canvas can come back blank
+            sizeOverlay();
+        }).observe(el);
+    }
+    var lastW = 0, lastH = 0;
+
+    /* =====================================================================================
+       KEEPING MEASUREMENTS AND VIEW WHEN THE PANEL IS CLOSED AND OPENED AGAIN
+       The panel is rebuilt on every open, so this page is loaded again. Measurements and the zoom / pan position are kept
+       in sessionStorage (shared by same-origin frames of the tab) and put back after loading. They belong to ONE drawing:
+       when the DXF has been regenerated (new X-Drawing-Time) the old measurements would be wrong, so they are dropped.
+       ===================================================================================== */
+
+    function storeKey() { return 'dxf2d.' + PART + '.state.' + sheet; }   // one saved state per part and sheet (parts must not overwrite each other)
+    var stateKey = '';
+    var saveTimer = 0;
+
+    function saveNow() {
+        if (!viewer || !stateKey) return;
+        clearTimeout(saveTimer);
+        try {
+            var cam = viewer.GetCamera(), w = (cam.right - cam.left) / cam.zoom;
+            var view = (isFinite(w) && w > 0) ? { cx: cam.position.x, cy: cam.position.y, w: w } : null;
+            sessionStorage.setItem(storeKey(), JSON.stringify({ k: stateKey, list: list, view: view, hidden: Object.keys(hidden), texts: texts, nid: nextTextId, actions: actions }));
+        } catch (e) { /* storage full or blocked: not important */ }
+    }
+    function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 250); }
+
+    function restoreState() {
+        try {
+            var st = JSON.parse(sessionStorage.getItem(storeKey()) || 'null');
+            if (!st || st.k !== stateKey) return;           // different / regenerated drawing: start clean
+            list = Array.isArray(st.list) ? st.list : [];
+            texts = Array.isArray(st.texts) ? st.texts : [];
+            nextTextId = st.nid || 1;
+            hidden = {};
+            (Array.isArray(st.hidden) ? st.hidden : []).forEach(function (n) { hidden[n] = true; });
+            updateReadout();
+            if (st.view && isFinite(st.view.w) && st.view.w > 0) viewer.SetView({ x: st.view.cx, y: st.view.cy }, st.view.w);
+        } catch (e) { /* ignore a broken entry */ }
+    }
+
+    /* ===================================================================================== */
+
+    /* =====================================================================================
+       SHEETS
+       The impeller has two drawing sheets (1 = assembly with BOM, 2 = part details), each its own DXF.
+       Switching sheets loads the other DXF into the SAME viewer. Each sheet keeps its own measurements and view.
+       ===================================================================================== */
+
+    var sheet = 1, loading = false, bound = false;
+    var SHEET_KEY = 'dxf2d.' + PART + '.sheet';    // the sheet that was open last, restored when the panel is reopened (per part)
+
+    function sheetUrl(n) { return src + (src.indexOf('?') >= 0 ? '&' : '?') + 'sheet=' + n; }
+
+    function markSheetTab() {
+        Array.prototype.forEach.call($sheets.querySelectorAll('button[data-sheet]'), function (b) {
+            b.classList.toggle('on', Number(b.getAttribute('data-sheet')) === sheet);
+        });
+    }
+
+    async function loadSheet(n) {
+        if (loading) return;
+        loading = true;
+        try {
+            if (viewer) { saveNow(); setMode(null); }          // keep what was measured on the sheet we are leaving
+            sheet = n;
+            try { sessionStorage.setItem(SHEET_KEY, String(n)); } catch (e) { /* ignore */ }
+            markSheetTab();
+
+            list = []; pending = null; hover = null; stateKey = ''; hidden = {}; texts = []; closeEditor(); actions = []; workModel = null; baseText = ''; busy = false; updateDownloadButton();
+            closeMenus(); updateLayersButton();
+            updateReadout(); updateHint(); schedule();
+            $tools.style.display = 'none'; $mtools.style.display = 'none';
+
+            showMsg('Loading sheet ' + n + ' (' + SHEET_NAMES[n] + ')\u2026');
+            await fetchAndShow(n);
+        } finally {
+            loading = false;
+        }
+    }
+
+    async function fetchAndShow(n) {
+        // 1) fetch it ourselves first, so a missing file gives a friendly message instead of a raw error
+        var resp;
+        try { resp = await fetch(sheetUrl(n), { cache: 'no-store', credentials: 'same-origin' }); }
+        catch (e) { showMsg('Could not reach the server.'); return; }
+
+        if (resp.status === 404 && n === 3) {
+            showMsg('Sheet 3 (Development) is created only for a split casing.');
+            return;
+        }
+
+
+        if (resp.status === 404) {
+            showMsg(n === 1
+                ? 'No 2D drawing yet. Click OK in the construction panel to generate it, then reopen the panel.'
+                : 'Sheet ' + n + ' (' + SHEET_NAMES[n] + ') is not available yet. Click OK in the construction panel to generate it, then reopen the panel.');
+            return;
+        }
+        if (resp.status === 401) { showMsg('Session expired. Please log in again.'); return; }
+        if (!resp.ok)            { showMsg('Sheet ' + n + ' could not be loaded (error ' + resp.status + ').'); return; }
+
+        var when = resp.headers.get('X-Drawing-Time');
+        var blob = await resp.blob();
+        baseText = await blob.text();
+        dxfText = baseText;
+        // drawing changes saved earlier for THIS version of the drawing are replayed over the file from the server
+        var key = src + '|sheet' + n + '|' + (when || '');
+        actions = []; workModel = null;
+        try {
+            var saved = JSON.parse(sessionStorage.getItem(storeKey()) || 'null');
+            if (saved && saved.k === key && Array.isArray(saved.actions)) actions = saved.actions;
+        } catch (e) { actions = []; }
+        if (actions.length) {
+            try { ensureModel(); dxfText = serializeModel(workModel); }
+            catch (e) { console.error(e); actions = []; workModel = null; dxfText = baseText; }
+        }
+        var blobUrl = URL.createObjectURL(actions.length ? new Blob([dxfText], { type: 'application/dxf' }) : blob);
+
+        // 2) hand the bytes to the viewer (a blob: URL is fetched by the viewer exactly like a normal URL)
+        try {
+            var L = window.DxfViewerLib;
+            var hostEl = document.getElementById('host');
+            if (!viewer) {
+                await waitForSize(hostEl);                 // never build the viewer into a hidden (0 x 0) box
+                viewer = new L.DxfViewer(hostEl, {
+                    autoResize: false,                     // we resize it ourselves, see guardedResize()
+                    canvasWidth: hostEl.clientWidth,
+                    canvasHeight: hostEl.clientHeight,
+                    clearColor: new L.Color(params.get('bg') === 'dark' ? '#212830' : '#ffffff'),
+                    clearAlpha: 1,
+                    antialias: true,
+                    colorCorrection: true,      // keeps pale colours (yellow, khaki) readable on the white background
+                    retainParsedDxf: true       // the measure tools read the geometry from the parsed DXF
+                });
+                viewer.Subscribe('message', function (e) { console.log('[dxf-viewer]', e.detail || e); });
+            }
+
+            await viewer.Load({ url: blobUrl, fonts: [FONT] });   // replaces the previous sheet; no workerFactory: parsed on the main thread
+
+            hideMsg();
+            $tools.style.display = 'flex';
+            $mtools.style.display = 'flex';
+            $hint.style.display = 'none';
+            var d = when ? new Date(when) : null;
+            document.getElementById('stamp').textContent = (d && !isNaN(d)) ? 'Generated: ' + d.toLocaleString() : '';
+
+            extract(viewer.GetDxf());
+            stateKey = key;
+            if (!bound) { bindMeasure(); bound = true; window.addEventListener('pagehide', saveNow); }
+            restoreState();
+            refreshTextAnchors();
+            updateDownloadButton();
+            buildLayerMenu();                // list of THIS sheet's layers
+            applyHidden();
+            sizeOverlay();
+            schedule();
+
+            // test hook, only with ?debug=1
+            if (params.get('debug') === '1') window.__m = { worldToPx: worldToPx, geo: function () { return geo; }, list: function () { return list; }, sheet: function () { return sheet; }, hidden: function () { return hidden; }, texts: function () { return texts; }, actions: function () { return actions; }, mvSel: function () { return Object.keys(mv.sel).sort(); }, mvPhase: function () { return mv.phase; }, segs: function () { return geo.segs; }, busy: function () { return busy; }, buildDxf: function () { return buildEditedDxf(); }, dtexts: function () { return geo.texts; } };
+        } catch (e) {
+            console.error(e);
+            showMsg('Sheet ' + n + ' could not be displayed: ' + (e && e.message ? e.message : e));
+        } finally {
+            URL.revokeObjectURL(blobUrl);
+        }
+    }
+
+    Array.prototype.forEach.call($sheets.querySelectorAll('button[data-sheet]'), function (b) {
+        b.addEventListener('click', function () {
+            var n = Number(b.getAttribute('data-sheet'));
+            if (n !== sheet || !stateKey) loadSheet(n);       // clicking the open sheet does nothing, unless it failed to load (retry)
+        });
+    });
+
+    document.getElementById('fit').addEventListener('click', fit);
+    $dl.addEventListener('click', downloadDxf);
+    // double-click = Fit, but not while measuring (two quick clicks must not reset the view)
+    document.addEventListener('dblclick', function () { if (!mode) fit(); });
+    var startSheet = Number(params.get('sheet'));
+    if (!startSheet) { try { startSheet = Number(sessionStorage.getItem(SHEET_KEY)); } catch (e) { startSheet = 0; } }
+    if (!(startSheet >= 1 && startSheet <= SHEET_COUNT)) startSheet = 1;
+    $sheets.style.display = SHEET_COUNT > 1 ? 'flex' : 'none';
+    Array.prototype.forEach.call($sheets.querySelectorAll('button[data-sheet]'), function (b) {
+        var n = Number(b.getAttribute('data-sheet'));
+        b.textContent = n + ' \u00B7 ' + SHEET_NAMES[n];
+        b.style.display = n > SHEET_COUNT ? 'none' : '';
+        if (LABELS[0]) b.title = 'Sheet ' + n + ': ' + SHEET_NAMES[n];
+    });
+    updateModeButtons(); updateLayersButton();
+    //loadSheet(startSheet);
+    // sheet 3 exists only for a split casing: hide its tab when the server has no file for it
+    async function probeSheet3() {
+        if (SHEET_COUNT < 3) return;
+        var b3 = $sheets.querySelector('button[data-sheet="3"]');
+        try {
+            var r = await fetch(sheetUrl(3), { cache: 'no-store', credentials: 'same-origin' });
+            if (r.body) r.body.cancel();                       // only the status is needed, not the file
+            if (r.status === 404) { if (b3) b3.style.display = 'none'; if (startSheet === 3) startSheet = 1; }
+        } catch (e) { /* ignore: the tab stays and shows its own message */ }
+    }
+    probeSheet3().then(function () { loadSheet(startSheet); });
+
+})();
+</script>
+</body>
+</html>

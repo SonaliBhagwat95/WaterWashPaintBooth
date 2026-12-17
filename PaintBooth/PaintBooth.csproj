@@ -18,5 +18,10 @@
     <PackageReference Include="devDept.Eyeshot.Control.Win" Version="2026.1.155" />
     <PackageReference Include="devDept.Eyeshot.x64" Version="2026.1.155" />
   </ItemGroup>
-
+	<ItemGroup>
+		<Content Update="Templates\WebGlViewerTemplate.html">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</Content>
+	</ItemGroup>
 </Project>

@@ -9150,6 +9150,21 @@ namespace PaintBooth.Business
                     AccBox(doc, cx1 - hoopT - 25, y - 25, cageStart, cx1 - hoopT, y + 25, lTop, rail, L);
                 foreach (double y in new[] { cy0, cy1 - hoopT })
                     AccBox(doc, cx0 + cageOut / 2 - 25, y, cageStart, cx0 + cageOut / 2 + 25, y + hoopT, lTop, rail, L);
+
+                // one flat-plate hoop at height z
+                void AddHoop(double z)
+                {
+                    AccBox(doc, cx0, cy0, z, cx1, cy0 + hoopT, z + hoopH, rail, L);
+                    AccBox(doc, cx0, cy1 - hoopT, z, cx1, cy1, z + hoopH, rail, L);
+                    AccBox(doc, cx1 - hoopT, cy0, z, cx1, cy1, z + hoopH, rail, L);
+                    AccBox(doc, lx0, cy0, z, cx0, ly0 - 20, z + hoopH, rail, L);
+                    AccBox(doc, lx0, ly1 + 20, z, cx0, cy1, z + hoopH, rail, L);
+                }
+
+                double topHoopZ = lTop - hoopH;
+                for (double z = cageStart; z <= topHoopZ - 200; z += 900)
+                    AddHoop(z);
+                AddHoop(topHoopZ);          // top ring, level with the platform handrail
             }
 
             // ── handrail (counted with the platform) ──

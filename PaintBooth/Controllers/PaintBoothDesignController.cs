@@ -2,9 +2,11 @@ using devDept.Eyeshot;
 using devDept.Eyeshot.Entities;
 using devDept.Eyeshot.Translators;
 using devDept.Geometry;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PaintBooth.Business;
 using PaintBooth.Business.Water_Wash_Parts;
+using PaintBooth.Business.WebGLDrawing;
 using PaintBooth.Database;
 using PaintBooth.Model;
 using PaintBooth.Models;
@@ -658,6 +660,21 @@ namespace PaintBooth.Controllers
                 DesignDocument combinedDrawing = CombineAssemblies2(service.designdictionary, (double)paintBoothSetting.PanelHeight, (double)paintBoothSetting.PanelWidth, PaintBoothTypefromEnquiry, ExtractionC_Height, SameSpaceBetweenDoors, doorModel);
                 ApplyEOT(combinedDrawing);
 
+                var viewDir = ViewerFolder(model.SalesNO);
+                var viewDict = BoothViewerModel.Colour(service.designdictionary, CloneDoc);
+                var doc3d = CombineAssemblies2(viewDict, (double)paintBoothSetting.PanelHeight,
+                    (double)paintBoothSetting.PanelWidth, PaintBoothTypefromEnquiry,
+                    ExtractionC_Height, SameSpaceBetweenDoors, doorModel);
+                ApplyEOT(doc3d);
+                BoothViewerModel.ColourNestedBlocks(doc3d);
+                doc3d.Entities.Regen();
+
+                WebGlViewer.RunExclusive(() =>
+                {
+                    WebGlViewer.WriteViewer(doc3d, Path.Combine(viewDir, "booth_3d.html"), BoothViewerModel.Viewer);
+                    return true;
+                });
+
                 string combinedDwgFilePath = BaseFilePath + "/GA3D.dwg";
                 WriteAutodeskParams autoCombined = new WriteAutodeskParams(combinedDrawing);
                 WriteAutodesk dwgWriterCombined = new WriteAutodesk(autoCombined, combinedDwgFilePath);
@@ -861,8 +878,14 @@ namespace PaintBooth.Controllers
                 }
 
 
-                string clientGaPath = new ClientGADrawing(_configuration).Build(gaModel, model, gaInfo);
-                AllFilesPath.Add(clientGaPath);
+                //string clientGaPath = new ClientGADrawing(_configuration).Build(gaModel, model, gaInfo);
+                //AllFilesPath.Add(clientGaPath);
+                var ga = new ClientGADrawing(_configuration);
+                string clientGaPath = ga.Build(gaModel, model, gaInfo);
+                AllFilesPath.Add(clientGaPath);   // ← add this back
+
+                System.IO.File.WriteAllText(Path.Combine(viewDir, "booth_scale.txt"), ga.SheetScale.ToString());
+                System.IO.File.Copy(Path.ChangeExtension(clientGaPath, ".dxf"), Path.Combine(viewDir, "booth_ga.dxf"), true);
 
                 // ── Duct accessories guide image (only when accessories are in this design) ──
                 if (service.designdictionary.ContainsKey("DuctAccessories"))
@@ -1866,7 +1889,7 @@ namespace PaintBooth.Controllers
                                  out var d) ? d : 0,
                     Lights = HttpContext.Session.GetInt32("FF_Lights") ?? 0
                 };
-
+                ViewBag.Scale = ReadSheetScale(HttpContext.Session.GetString("SalesNo") ?? "");
                 //ViewBag.ActivePage = "PaintboothDesign";
                 return View(model);
             }
@@ -1929,6 +1952,36 @@ namespace PaintBooth.Controllers
                     Directory.Delete(tempFolderPath, recursive: true);
             }
         }
+
+        // ── 3D / 2D viewer ────────────────────────────────────────
+        private string ViewerFolder(string salesNo)
+        {
+            var safe = string.Join("_", salesNo.Split(Path.GetInvalidFileNameChars()));
+            var dir = Path.GetFullPath(Path.Combine(_configuration["FolderPathConfig:DrawingPath"], "Viewer", safe));
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+        private int ReadSheetScale(string salesNo)
+        {
+            var f = Path.Combine(ViewerFolder(salesNo), "booth_scale.txt");
+            return System.IO.File.Exists(f) && int.TryParse(System.IO.File.ReadAllText(f), out var n) ? n : 1;
+        }
+        [Authorize]
+        [HttpGet]
+        public IActionResult Model3D(string salesNo)
+        {
+            var f = Path.Combine(ViewerFolder(salesNo), "booth_3d.html");
+            return System.IO.File.Exists(f) ? PhysicalFile(f, "text/html") : NotFound("Save the design first.");
+        }
+
+        [Authorize]
+        [HttpGet]
+        public IActionResult Dxf(string salesNo)
+        {
+            var f = Path.Combine(ViewerFolder(salesNo), "booth_ga.dxf");
+            return System.IO.File.Exists(f) ? PhysicalFile(f, "application/octet-stream") : NotFound("Save the design first.");
+        }
+
         private static DesignDocument CloneDoc(DesignDocument src)
         {
             var dst = new DesignDocument { Units = src.Units };
@@ -1996,6 +2049,16 @@ namespace PaintBooth.Controllers
                 TrayType = cp.TrayType ?? "Perforated GI",
                 TrayLength = (double)(cp.TrayLength ?? 0)
             };
+        }
+
+        [Authorize]
+        [HttpGet]
+        public IActionResult Drawings(string salesNo)
+        {
+            if (string.IsNullOrWhiteSpace(salesNo))
+                return RedirectToAction(nameof(Index));
+            ViewBag.Scale = ReadSheetScale(salesNo);
+            return View("Drawings", salesNo);
         }
 
     }

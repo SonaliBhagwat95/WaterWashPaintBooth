@@ -105,7 +105,7 @@ namespace PaintBooth.Business
         readonly Dictionary<string, View> views = new();
         readonly Dictionary<string, (double w, double h)> ext = new();  // model extents per view
         int scaleN;
-
+        public int SheetScale => scaleN;
         public string Build(DesignDocument gaModel, PaintBoothModel m, ClientGAInfo info)
         {
             #region 1. Model prep — rotate 180° about Z so E/C + blower sit on the LEFT (client layout)
@@ -147,7 +147,11 @@ namespace PaintBooth.Business
 
             double x0 = ML + DIMROOM + leftRoom, y0 = MO + TITLEROOM;
             Point2D elevC = new Point2D(x0 + lx * s / 2, y0 + lz * s / 2);
-            Point2D planC = new Point2D(elevC.X, y0 + lz * s + TITLEROOM + 10 + ly * s / 2);
+            //Point2D planC = new Point2D(elevC.X, y0 + lz * s + TITLEROOM + 10 + ly * s / 2);
+            const double PLAN_TOP_GAP = 100;   // increase = PLAN moves down, decrease = moves up
+            double lowestPlanY = y0 + lz * s + TITLEROOM + 10 + ly * s / 2;
+            double topPlanY = SH - MO - PLAN_TOP_GAP - ly * s / 2;
+            Point2D planC = new Point2D(elevC.X, Math.Max(lowestPlanY, topPlanY));
             // elevation right dims + side-view left dims never share space now
             Point2D sideC = new Point2D(x0 + lx * s + 2 * DIMROOM + 10 + ly * s / 2, elevC.Y);
             #endregion
@@ -239,6 +243,8 @@ namespace PaintBooth.Business
             string safeNo = string.Join("_", (info.SalesNo ?? "GA").Split(Path.GetInvalidFileNameChars()));
             string file = Path.Combine(dir, $" GA {safeNo} {DateTime.Now:HH-mm}.dwg");
             new WriteAutodesk(new WriteAutodeskParams(doc), file).DoWork();
+
+            new WriteAutodesk(new WriteAutodeskParams(doc), Path.ChangeExtension(file, ".dxf")).DoWork();
             return file;
             #endregion
         }

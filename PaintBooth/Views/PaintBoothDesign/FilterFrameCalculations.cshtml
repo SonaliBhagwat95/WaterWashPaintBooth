@@ -1,156 +1,98 @@
-@model PaintBooth.Models.PaintBoothModel
+﻿@model PaintBooth.Models.PaintBoothModel
 @{
     ViewData["Title"] = "Filter Frame Calculations";
     ViewBag.ActivePage = "PaintboothDesign";
+
+    var salesNo = Context.Session.GetString("SalesNo");
+    var dxf = Url.Action("Dxf", "PaintBoothDesign", new { salesNo });
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/paintbooth.css" asp-append-version="true" />
+    <style>
+        /* page fills exactly the screen: topbar + .main-wrap padding (26px x 2) are subtracted */
+        .ff-page { display:flex; flex-direction:column; gap:10px; height:calc(100vh - var(--topbar-h) - 52px); }
+        .ff-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+        .ff-actions { display:flex; gap:8px; align-items:center; }
+
+        .ff-dims { display:flex; flex-wrap:wrap; gap:8px; }
+        .ff-dim { flex:1; min-width:120px; background:var(--bg-card); border:1px solid var(--border); border-radius:10px; padding:6px 12px; }
+        .ff-dim span { display:block; font-size:10px; text-transform:uppercase; color:var(--text-muted); }
+        .ff-dim strong { font-size:15px; color:var(--text-primary); }
+
+        .ff-banner { display:none; border-radius:8px; padding:7px 14px; font-size:13px; color:var(--text-primary); }
+        .ff-ok  { background:rgba(31,200,160,.12); border:1px solid rgba(31,200,160,.35); }
+        .ff-err { background:rgba(226,75,74,.10);  border:1px solid rgba(226,75,74,.35); }
+
+        .ff-viewer { flex:1; min-height:360px; display:flex; flex-direction:column; background:var(--bg-card); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+        .ff-tabs { display:flex; gap:4px; padding:8px 10px 0; border-bottom:1px solid var(--border); }
+        .ff-tab { background:none; border:0; border-bottom:3px solid transparent; padding:7px 18px; font-size:13px; font-weight:600; color:var(--text-muted); cursor:pointer; }
+        .ff-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+        .ff-body { flex:1; position:relative; }
+        /* visibility (not display:none) keeps the size of the hidden viewer */
+        .ff-body iframe { position:absolute; inset:0; width:100%; height:100%; border:0; visibility:hidden; }
+        .ff-body iframe.active { visibility:visible; }
+
+        @@media (max-width:576px) { .ff-page { height:auto; } .ff-viewer { height:70vh; flex:none; } }
+    </style>
 }
 
-<!-- ── PAGE HEADER ──────────────────────────────────────────── -->
-<div class="page-header">
-    <div>
-        <div class="page-header-title">Filter Frame Calculations</div>
-        <div class="page-header-sub">Review dimensions and download generated drawings</div>
-    </div>
-    <a asp-controller="PaintBoothDesign" asp-action="Index" class="btn-pb-secondary">
-        <i class="bi bi-arrow-left"></i> Back to List
-    </a>
-</div>
+<div class="ff-page">
 
-<!-- ══════════════════════════════════════════════════════
-     SECTION 1 — PAINTBOOTH DIMENSIONS (read-only summary)
-══════════════════════════════════════════════════════ -->
-<div class="pb-card mb-3">
-    <div class="form-section-title">
-        <i class="bi bi-rulers"></i>
-        Paintbooth Dimensions
-        <span class="pb-readonly-badge">Read Only</span>
-    </div>
-    <div class="row g-3">
-        <div class="col-md-2">
-            <div class="pb-form-group">
-                <label class="pb-label">Filter Area (sq.m)</label>
-                <input type="text" class="pb-input pb-readonly"
-                       value="@Model.FilterArea" readonly />
-            </div>
+    <div class="ff-head">
+        <div>
+            <div class="page-header-title">Filter Frame Calculations</div>
+            <div class="page-header-sub">Review dimensions, view the drawings and download them</div>
         </div>
-        <div class="col-md-2">
-            <div class="pb-form-group">
-                <label class="pb-label">Depth (mm)</label>
-                <input type="text" class="pb-input pb-readonly"
-                       value="@Model.D" readonly />
-            </div>
+        <div class="ff-actions">
+            <button type="button" id="btnSave" class="btn-pb-primary">
+                <div class="btn-spinner" id="saveSpinner" style="display:none;width:16px;height:16px;margin-right:6px;vertical-align:middle;"></div>
+                <span id="saveBtnText"><i class="bi bi-floppy"></i> Save &amp; Generate ZIP</span>
+            </button>
+            <a asp-controller="PaintBoothDesign" asp-action="Index" class="btn-pb-secondary">
+                <i class="bi bi-arrow-left"></i> Back to List
+            </a>
         </div>
-        <div class="col-md-2">
-            <div class="pb-form-group">
-                <label class="pb-label">Width (mm)</label>
-                <input type="text" class="pb-input pb-readonly"
-                       value="@Model.W" readonly />
-            </div>
-        </div>
-        <div class="col-md-2">
-            <div class="pb-form-group">
-                <label class="pb-label">Height (mm)</label>
-                <input type="text" class="pb-input pb-readonly"
-                       value="@Model.H" readonly />
-            </div>
-        </div>
-        <div class="col-md-2">
-            <div class="pb-form-group">
-                <label class="pb-label">No. of TubeLights / LED</label>
-                <input type="text" class="pb-input pb-readonly"
-                       value="@Model.Lights" readonly />
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ══════════════════════════════════════════════════════
-     SECTION 2 — GENERATED DRAWINGS
-══════════════════════════════════════════════════════ -->
-<div class="pb-card mb-3">
-    <div class="form-section-title">
-        <i class="bi bi-file-zip"></i>
-        Generated Drawings
     </div>
 
-    @* Antiforgery token — used by AJAX POST *@
+    <div class="ff-dims">
+        <div class="ff-dim"><span>Filter Area (sq.m)</span><strong>@Model.FilterArea</strong></div>
+        <div class="ff-dim"><span>Depth (mm)</span><strong>@Model.D</strong></div>
+        <div class="ff-dim"><span>Width (mm)</span><strong>@Model.W</strong></div>
+        <div class="ff-dim"><span>Height (mm)</span><strong>@Model.H</strong></div>
+        <div class="ff-dim"><span>TubeLights / LED</span><strong>@Model.Lights</strong></div>
+    </div>
+
+    @* Antiforgery token and hidden values used by the AJAX POST *@
     @Html.AntiForgeryToken()
-
-    @* Hidden values — read by JS and sent via fetch *@
     <input type="hidden" id="hFilterArea" value="@Model.FilterArea" />
     <input type="hidden" id="hW" value="@Model.W" />
     <input type="hidden" id="hH" value="@Model.H" />
     <input type="hidden" id="hD" value="@Model.D" />
     <input type="hidden" id="hLights" value="@Model.Lights" />
 
-    <div class="row g-3 align-items-center mb-3">
-        <div class="col-md-auto">
-            <button type="button" id="btnSave" class="btn-pb-primary">
-                <div class="btn-spinner" id="saveSpinner" style="display:none;
-                     width:16px;height:16px;margin-right:6px;vertical-align:middle;"></div>
-                <span id="saveBtnText">
-                    <i class="bi bi-floppy"></i> Save &amp; Generate ZIP
-                </span>
-            </button>
-        </div>
-       @*  <div class="col-md-auto">
-            <button type="button" id="btnDownload"
-                    class="btn-pb-secondary" disabled>
-                <i class="bi bi-download"></i> Download Development
-            </button>
-        </div> *@
+    <div id="successBanner" class="ff-banner ff-ok">
+        <i class="bi bi-check-circle-fill"></i> Paintbooth Design saved. ZIP downloaded:
+        <strong id="successFileName"></strong>
+    </div>
+    <div id="errorBanner" class="ff-banner ff-err">
+        <i class="bi bi-exclamation-triangle-fill"></i> Something went wrong.
+        <span id="errorText"></span>
     </div>
 
-    <!-- ── SUCCESS BANNER — shown after ZIP downloaded ───────── -->
-    <div id="successBanner" style="display:none;
-         background:rgba(31,200,160,.12);
-         border:1px solid rgba(31,200,160,.35);
-         border-radius:10px;
-         padding:16px 20px;
-         margin-top:8px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-            <i class="bi bi-check-circle-fill"
-               style="font-size:22px;color:#1fc8a0;flex-shrink:0;"></i>
-            <div>
-                <div style="font-size:14px;font-weight:600;color:var(--text-primary);">
-                    Paintbooth Design saved successfully
-                </div>
-                <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">
-                    ZIP file downloaded:
-                    <strong id="successFileName" style="color:var(--text-secondary);"></strong>
-                </div>
-                <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">
-                    You can now proceed to the next step from the sidebar,
-                    or re-download the drawings using the button above.
-                </div>
-            </div>
+    <div class="ff-viewer">
+        <div class="ff-tabs">
+            <button type="button" class="ff-tab active" data-target="#view3d"><i class="bi bi-box"></i> 3D Model</button>
+            <button type="button" class="ff-tab" data-target="#view2d"><i class="bi bi-rulers"></i> 2D Drawing</button>
+        </div>
+        <div class="ff-body">
+            <iframe id="view3d" class="active" title="3D model"
+                    src="@Url.Action("Model3D", "PaintBoothDesign", new { salesNo })"></iframe>
+            @* 2D is loaded only when its tab is first opened *@
+            <iframe id="view2d" title="2D drawing"
+                    data-src="@Url.Content("~/Viewers/dxf-view.html")?part=GA&bg=dark&sheets=1&scale=@ViewBag.Scale&src=@Uri.EscapeDataString(dxf)"></iframe>
         </div>
     </div>
-
-    <!-- ── ERROR BANNER ───────────────────────────────────────── -->
-    <div id="errorBanner" style="display:none;
-         background:rgba(226,75,74,.10);
-         border:1px solid rgba(226,75,74,.35);
-         border-radius:10px;
-         padding:16px 20px;
-         margin-top:8px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-            <i class="bi bi-exclamation-triangle-fill"
-               style="font-size:22px;color:#e24b4a;flex-shrink:0;"></i>
-            <div>
-                <div style="font-size:14px;font-weight:600;color:var(--text-primary);">
-                    Something went wrong
-                </div>
-                <div id="errorText"
-                     style="font-size:12px;color:var(--text-muted);margin-top:3px;">
-                </div>
-            </div>
-        </div>
-    </div>
-
 </div>
 
 <!-- ── FULL-SCREEN LOADING OVERLAY ──────────────────────────── -->
@@ -183,6 +125,16 @@
         $(function () {
 
             var token = $('input[name="__RequestVerificationToken"]').val();
+
+            /* ── 3D / 2D tabs ─────────────────────────────────────── */
+            $('.ff-tab').on('click', function () {
+                var $frame = $($(this).data('target'));
+                $('.ff-tab').removeClass('active');
+                $(this).addClass('active');
+                $('.ff-body iframe').removeClass('active');
+                $frame.addClass('active');
+                if (!$frame.attr('src')) $frame.attr('src', $frame.data('src'));
+            });
 
             /* ════════════════════════════════════════════════════════
                SAVE & GENERATE ZIP  — uses fetch so we control the
